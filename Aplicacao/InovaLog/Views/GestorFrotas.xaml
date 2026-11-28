@@ -59,15 +59,26 @@
                     <ActivityIndicator Color="#1D61D2" IsRunning="{Binding Carregando}" IsVisible="{Binding Carregando}" />
 
                     <!--  VEÍCULOS  -->
-                    <VerticalStackLayout x:Name="ConteudoVeiculos" Spacing="16">
+                    <VerticalStackLayout x:Name="ConteudoVeiculos" Spacing="14">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Caminhões Cadastrados" TextColor="#0F172A" VerticalOptions="Center" />
                             <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovoVeiculoClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVO VEÍCULO" TextColor="White" VerticalOptions="Center" />
                         </Grid>
 
+                        <!--  BUSCA E FILTRO DE STATUS  -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Border Grid.Column="0" Padding="12,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                                <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="13" HeightRequest="40" Placeholder="Buscar placa, modelo ou motorista..." PlaceholderColor="#94A3B8" Text="{Binding BuscaVeiculo}" TextColor="#0F172A" />
+                            </Border>
+
+                            <Border Grid.Column="1" Padding="8,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                                <Picker FontFamily="PoppinsMedium" FontSize="12" HeightRequest="40" ItemsSource="{Binding OpcoesFiltroStatus}" SelectedItem="{Binding FiltroStatusVeiculo}" TextColor="#0F172A" />
+                            </Border>
+                        </Grid>
+
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Veiculos}" Spacing="14">
                             <BindableLayout.EmptyView>
-                                <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhum veículo cadastrado." TextColor="#64748B" />
+                                <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhum veículo encontrado." TextColor="#64748B" />
                             </BindableLayout.EmptyView>
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:VeiculoItem">
@@ -75,32 +86,57 @@
                                         <Border.Shadow>
                                             <Shadow Brush="Black" Opacity="0.06" Radius="3" Offset="0,1" />
                                         </Border.Shadow>
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <VerticalStackLayout Spacing="8">
-                                                <Label>
-                                                    <Label.FormattedText>
-                                                        <FormattedString>
-                                                            <Span FontFamily="PoppinsSemiBold" FontSize="16" Text="{Binding Placa}" TextColor="#0F172A" />
-                                                            <Span FontFamily="PoppinsRegular" FontSize="14" Text=" • " TextColor="#64748B" />
-                                                            <Span FontFamily="PoppinsSemiBold" FontSize="14" Text="{Binding MarcaModelo}" TextColor="#0F172A" />
-                                                        </FormattedString>
-                                                    </Label.FormattedText>
-                                                </Label>
-                                                <Label FontFamily="PoppinsRegular" FontSize="13" TextColor="#64748B">
-                                                    <Label.FormattedText>
-                                                        <FormattedString>
-                                                            <Span Text="Capacidade: " />
-                                                            <Span FontFamily="PoppinsSemiBold" Text="{Binding CapacidadeTexto}" TextColor="#475569" />
-                                                            <Span Text=" • Hodômetro: " />
-                                                            <Span FontFamily="PoppinsSemiBold" Text="{Binding HodometroTexto}" TextColor="#475569" />
-                                                        </FormattedString>
-                                                    </Label.FormattedText>
-                                                </Label>
-                                            </VerticalStackLayout>
-                                            <Border Grid.Column="1" Padding="10,5" BackgroundColor="{Binding CorFundoStatus}" StrokeShape="RoundRectangle 8" StrokeThickness="0" VerticalOptions="Start">
-                                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="{Binding Status}" TextColor="{Binding CorTextoStatus}" VerticalOptions="Center" />
+                                        <VerticalStackLayout Spacing="10">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <VerticalStackLayout Spacing="6">
+                                                    <Label>
+                                                        <Label.FormattedText>
+                                                            <FormattedString>
+                                                                <Span FontFamily="PoppinsSemiBold" FontSize="16" Text="{Binding Placa}" TextColor="#0F172A" />
+                                                                <Span FontFamily="PoppinsRegular" FontSize="14" Text=" • " TextColor="#64748B" />
+                                                                <Span FontFamily="PoppinsSemiBold" FontSize="14" Text="{Binding MarcaModelo}" TextColor="#0F172A" />
+                                                            </FormattedString>
+                                                        </Label.FormattedText>
+                                                    </Label>
+
+                                                    <Label FontFamily="PoppinsRegular" FontSize="13" TextColor="#64748B">
+                                                        <Label.FormattedText>
+                                                            <FormattedString>
+                                                                <Span Text="Capacidade: " />
+                                                                <Span FontFamily="PoppinsSemiBold" Text="{Binding CapacidadeTexto}" TextColor="#475569" />
+                                                                <Span Text=" • Hodômetro: " />
+                                                                <Span FontFamily="PoppinsSemiBold" Text="{Binding HodometroTexto}" TextColor="#475569" />
+                                                            </FormattedString>
+                                                        </Label.FormattedText>
+                                                    </Label>
+
+                                                    <Label FontFamily="PoppinsMedium" FontSize="12" IsVisible="{Binding TemMotorista}" TextColor="#2C63B1">
+                                                        <Label.FormattedText>
+                                                            <FormattedString>
+                                                                <Span Text="Motorista: " TextColor="#64748B" />
+                                                                <Span FontFamily="PoppinsSemiBold" Text="{Binding MotoristaNome}" TextColor="#2C63B1" />
+                                                            </FormattedString>
+                                                        </Label.FormattedText>
+                                                    </Label>
+                                                </VerticalStackLayout>
+
+                                                <Border Grid.Column="1" Padding="10,5" BackgroundColor="{Binding CorFundoStatus}" StrokeShape="RoundRectangle 8" StrokeThickness="0" VerticalOptions="Start">
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="{Binding Status}" TextColor="{Binding CorTextoStatus}" VerticalOptions="Center" />
+                                                </Border>
+                                            </Grid>
+
+                                            <!--  ALERTA DE CNH  -->
+                                            <Border Padding="10,5" BackgroundColor="#FEF2F2" IsVisible="{Binding TemAlertaCnh}" Stroke="#FCA5A5" StrokeShape="RoundRectangle 8" StrokeThickness="1">
+                                                <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="{Binding AlertaCnh}" TextColor="#DC2626" />
                                             </Border>
-                                        </Grid>
+
+                                            <!--  BOTÕES DE AÇÃO  -->
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Button Padding="12,0" BackgroundColor="#F1F5F9" Clicked="OnInspecionarVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Inspecionar" TextColor="#334155" />
+                                                <Button Padding="12,0" BackgroundColor="#E0F2FE" Clicked="OnEditarVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Editar" TextColor="#2C63B1" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Excluir" TextColor="#DC2626" />
+                                            </HorizontalStackLayout>
+                                        </VerticalStackLayout>
                                     </Border>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>

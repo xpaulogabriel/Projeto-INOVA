@@ -83,4 +83,22 @@ public partial class GestorFrotasPage : ContentPage
     {
         await Navigation.PushAsync(new ManutencaoPlanoKmPage());
     }
+
+    private void OnInspecionarVeiculoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is VeiculoItem veiculo)
+            _viewModel.InspecionarVeiculoCommand.Execute(veiculo);
+    }
+
+    private void OnEditarVeiculoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is VeiculoItem veiculo)
+            _viewModel.EditarVeiculoCommand.Execute(veiculo);
+    }
+
+    private void OnExcluirVeiculoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is VeiculoItem veiculo)
+            _viewModel.ExcluirVeiculoCommand.Execute(veiculo);
+    }
 }

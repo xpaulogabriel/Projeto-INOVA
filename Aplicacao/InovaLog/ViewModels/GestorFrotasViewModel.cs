@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using InovaLog.Models;
 using InovaLog.Services;
+using InovaLog.Views;
 using Microsoft.Maui.Graphics;
 
 namespace InovaLog.ViewModels;
@@ -15,7 +16,12 @@ public partial class VeiculoItem : ObservableObject
     public string MarcaModelo { get; init; } = string.Empty;
     public string CapacidadeTexto { get; init; } = string.Empty;
     public string HodometroTexto { get; init; } = string.Empty;
+    public string MotoristaNome { get; init; } = string.Empty;
+    public string AlertaCnh { get; init; } = string.Empty;
     public Veiculo ModelOriginal { get; init; } = null!;
+
+    public bool TemMotorista => !string.IsNullOrWhiteSpace(MotoristaNome);
+    public bool TemAlertaCnh => !string.IsNullOrWhiteSpace(AlertaCnh);
 
     [ObservableProperty] private string status = "Disponível";
 
@@ -89,11 +95,17 @@ public partial class GestorFrotasViewModel : ObservableObject
     private readonly DatabaseService _db;
     private readonly Supabase.Client _supabaseClient;
 
+    private List<VeiculoItem> _todosVeiculos = new();
+
     public ObservableCollection<VeiculoItem> Veiculos { get; } = new();
     public ObservableCollection<RotaItem> Rotas { get; } = new();
     public ObservableCollection<PlanoManutencaoItem> Planos { get; } = new();
     public ObservableCollection<HistoricoManutencaoItem> Historicos { get; } = new();
 
+    public List<string> OpcoesFiltroStatus { get; } = new() { "Todos", "Disponível", "Em viagem", "Manutenção" };
+
+    [ObservableProperty] private string buscaVeiculo = string.Empty;
+    [ObservableProperty] private string filtroStatusVeiculo = "Todos";
     [ObservableProperty] private bool carregando;
 
     public GestorFrotasViewModel(DatabaseService db, Supabase.Client supabaseClient)
@@ -101,6 +113,9 @@ public partial class GestorFrotasViewModel : ObservableObject
         _db = db;
         _supabaseClient = supabaseClient;
     }
+
+    partial void OnBuscaVeiculoChanged(string value) => AplicarFiltroVeiculos();
+    partial void OnFiltroStatusVeiculoChanged(string value) => AplicarFiltroVeiculos();
 
     public async Task CarregarDadosAsync()
     {
@@ -113,35 +128,64 @@ public partial class GestorFrotasViewModel : ObservableObject
                 var respRotas = await _supabaseClient.From<Rota>().Get();
                 var respPlanos = await _supabaseClient.From<PlanoManutencao>().Get();
                 var respHistoricos = await _supabaseClient.From<HistoricoManutencao>().Get();
+                var respMotoristas = await _supabaseClient.From<Motorista>().Get();
+                var respUsuarios = await _supabaseClient.From<Usuario>().Get();
 
                 await _db.ReplaceAllSyncedAsync(respVeiculos.Models);
                 await _db.ReplaceAllSyncedAsync(respRotas.Models);
                 await _db.ReplaceAllSyncedAsync(respPlanos.Models);
                 await _db.ReplaceAllSyncedAsync(respHistoricos.Models);
+                await _db.ReplaceAllSyncedAsync(respMotoristas.Models);
+                await _db.ReplaceAllSyncedAsync(respUsuarios.Models);
             }
 
             var veiculos = await _db.GetAllAsync<Veiculo>();
             var rotas = await _db.GetAllAsync<Rota>();
             var planos = await _db.GetAllAsync<PlanoManutencao>();
             var historicos = await _db.GetAllAsync<HistoricoManutencao>();
+            var motoristas = (await _db.GetAllAsync<Motorista>()).ToDictionary(m => m.Id, m => m);
+            var usuarios = (await _db.GetAllAsync<Usuario>()).ToDictionary(u => u.Id, u => u);
 
             var mapaVeiculos = veiculos.ToDictionary(v => v.Id, v => v);
 
             // 1. VEÍCULOS
-            Veiculos.Clear();
+            _todosVeiculos = new List<VeiculoItem>();
             foreach (var v in veiculos.Where(x => x.Ativo ?? true).OrderBy(x => x.Placa))
             {
-                Veiculos.Add(new VeiculoItem
+                var nomeMotorista = string.Empty;
+                var alertaCnh = string.Empty;
+
+                if (!string.IsNullOrWhiteSpace(v.MotoristaResponsavelId) &&
+                    motoristas.TryGetValue(v.MotoristaResponsavelId, out var mot))
+                {
+                    usuarios.TryGetValue(mot.UsuarioId, out var u);
+                    nomeMotorista = u?.Nome ?? "Motorista vinculado";
+
+                    if (mot.CnhValidade.HasValue)
+                    {
+                        var dias = (mot.CnhValidade.Value.Date - DateTime.Today).Days;
+                        if (dias < 0)
+                            alertaCnh = $"CNH vencida ({mot.CnhValidade.Value:dd/MM/yyyy})";
+                        else if (dias <= 30)
+                            alertaCnh = $"CNH vence em {dias} dia(s)";
+                    }
+                }
+
+                _todosVeiculos.Add(new VeiculoItem
                 {
                     Id = v.Id,
                     Placa = (v.Placa ?? string.Empty).ToUpperInvariant(),
                     MarcaModelo = $"{v.Marca} {v.Modelo}".Trim(),
                     CapacidadeTexto = $"{v.CapacidadeCarga.ToString("N0", Pt)} toneladas",
                     HodometroTexto = $"{(v.KmAcumulado ?? 0).ToString("N0", Pt)} KM",
+                    MotoristaNome = nomeMotorista,
+                    AlertaCnh = alertaCnh,
                     Status = string.IsNullOrWhiteSpace(v.Status) ? "Disponível" : v.Status,
                     ModelOriginal = v
                 });
             }
+
+            AplicarFiltroVeiculos();
 
             // 2. ROTAS PADRÃO
             Rotas.Clear();
@@ -166,7 +210,6 @@ public partial class GestorFrotasViewModel : ObservableObject
                 var kmAtual = veic?.KmAcumulado ?? 0m;
                 var intervalo = p.IntervaloKm ?? 0m;
 
-                // Calcula o próximo alvo com base na última manutenção realizada neste plano
                 var ultima = historicos
                     .Where(h => h.PlanoManutencaoId == p.Id)
                     .OrderByDescending(h => h.KmRealizado)
@@ -219,6 +262,83 @@ public partial class GestorFrotasViewModel : ObservableObject
         }
     }
 
+    private void AplicarFiltroVeiculos()
+    {
+        var termo = (BuscaVeiculo ?? string.Empty).Trim();
+        var statusFiltro = FiltroStatusVeiculo ?? "Todos";
+
+        var filtrados = _todosVeiculos.Where(v =>
+            (statusFiltro == "Todos" || string.Equals(v.Status, statusFiltro, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrEmpty(termo) ||
+             v.Placa.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+             v.MarcaModelo.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+             v.MotoristaNome.Contains(termo, StringComparison.OrdinalIgnoreCase)));
+
+        Veiculos.Clear();
+        foreach (var item in filtrados)
+            Veiculos.Add(item);
+    }
+
+    // ==============================================================
+    // COMANDOS DE VEÍCULOS (INSPECIONAR / EDITAR / EXCLUIR)
+    // ==============================================================
+
+    [RelayCommand]
+    private async Task InspecionarVeiculoAsync(VeiculoItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovoVeiculoPage)}?VeiculoId={item.Id}&Modo=inspecionar");
+    }
+
+    [RelayCommand]
+    private async Task EditarVeiculoAsync(VeiculoItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovoVeiculoPage)}?VeiculoId={item.Id}&Modo=editar");
+    }
+
+    [RelayCommand]
+    private async Task ExcluirVeiculoAsync(VeiculoItem? item)
+    {
+        if (item == null) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir veículos.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Confirmar Exclusão",
+            $"Deseja excluir o veículo {item.Placa} ({item.MarcaModelo})?",
+            "Excluir",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            await _supabaseClient.From<Veiculo>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+
+            _todosVeiculos.Remove(item);
+            Veiculos.Remove(item);
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta(
+                "Não foi possível excluir",
+                $"Se este veículo já possui viagens ou manutenções vinculadas, ele não pode ser apagado. Detalhe: {ex.Message}");
+        }
+    }
+
+    // ==============================================================
+    // COMANDOS DE ROTAS
+    // ==============================================================
+
     [RelayCommand]
     private async Task AlternarStatusRotaAsync(RotaItem? item)
     {
@@ -238,7 +358,7 @@ public partial class GestorFrotasViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            item.Ativa = !item.Ativa; // Reverte visualmente se falhar
+            item.Ativa = !item.Ativa;
             await ExibirAlerta("Erro", $"Falha ao atualizar rota: {ex.Message}");
         }
     }
