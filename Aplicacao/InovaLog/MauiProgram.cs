@@ -103,6 +103,8 @@ public static class MauiProgram
         builder.Services.AddTransient<NovoVeiculoPage>();
         builder.Services.AddTransient<NovaRotaViewModel>();
         builder.Services.AddTransient<NovaRotaPage>();
+        builder.Services.AddTransient<ManutencaoPlanoKmViewModel>();
+        builder.Services.AddTransient<ManutencaoPlanoKmPage>();
 
 
 

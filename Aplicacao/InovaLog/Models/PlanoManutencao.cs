@@ -39,5 +39,9 @@ namespace InovaLog.Models
         [SQLite.Column("criado_em")]
         [Postgrest.Attributes.Column("criado_em")]
         public DateTime? CriadoEm { get; set; }
+
+        [SQLite.Column("km_base_inicial")]
+        [Postgrest.Attributes.Column("km_base_inicial")]
+        public decimal? KmBaseInicial { get; set; }
     }
 }

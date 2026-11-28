@@ -81,7 +81,7 @@ public partial class GestorFrotasPage : ContentPage
 
     private async void OnRegistrarServicoClicked(object? sender, EventArgs e)
     {
-        await Navigation.PushAsync(new ManutencaoPlanoKmPage());
+        await Shell.Current.GoToAsync($"{nameof(ManutencaoPlanoKmPage)}?TipoCadastro=servico&Modo=criar");
     }
 
     private void OnInspecionarVeiculoClicked(object? sender, EventArgs e)
@@ -118,5 +118,52 @@ public partial class GestorFrotasPage : ContentPage
     {
         if ((sender as BindableObject)?.BindingContext is RotaItem rota)
             _viewModel.ExcluirRotaCommand.Execute(rota);
+    }
+
+    private void OnInspecionarPlanoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is PlanoManutencaoItem plano)
+            _viewModel.InspecionarPlanoCommand.Execute(plano);
+    }
+
+    private void OnEditarPlanoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is PlanoManutencaoItem plano)
+            _viewModel.EditarPlanoCommand.Execute(plano);
+    }
+
+    private void OnExcluirPlanoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is PlanoManutencaoItem plano)
+            _viewModel.ExcluirPlanoCommand.Execute(plano);
+    }
+
+    private void OnInspecionarHistoricoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is HistoricoManutencaoItem historico)
+            _viewModel.InspecionarHistoricoCommand.Execute(historico);
+    }
+
+    private void OnEditarHistoricoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is HistoricoManutencaoItem historico)
+            _viewModel.EditarHistoricoCommand.Execute(historico);
+    }
+
+    private void OnExcluirHistoricoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is HistoricoManutencaoItem historico)
+            _viewModel.ExcluirHistoricoCommand.Execute(historico);
+    }
+
+    private async void OnNovoPlanoClicked(object? sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync($"{nameof(ManutencaoPlanoKmPage)}?TipoCadastro=plano&Modo=criar");
+    }
+
+    private void OnRegistrarExecucaoPlanoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is PlanoManutencaoItem plano)
+            _viewModel.RegistrarExecucaoPlanoCommand.Execute(plano);
     }
 }
