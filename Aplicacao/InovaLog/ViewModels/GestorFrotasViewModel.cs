@@ -49,9 +49,16 @@ public partial class VeiculoItem : ObservableObject
 public partial class RotaItem : ObservableObject
 {
     public string Id { get; init; } = string.Empty;
+    public string Nome { get; init; } = string.Empty;
     public string Trajeto { get; init; } = string.Empty;
     public string DistanciaTexto { get; init; } = string.Empty;
     public Rota ModelOriginal { get; init; } = null!;
+    public string TipoRotaTexto { get; init; } = "CIDADES";
+    public string EnderecoOrigemTexto { get; init; } = string.Empty;
+    public string EnderecoDestinoTexto { get; init; } = string.Empty;
+
+    public bool TemNome => !string.IsNullOrWhiteSpace(Nome);
+    public bool TemEnderecos => !string.IsNullOrWhiteSpace(EnderecoOrigemTexto) || !string.IsNullOrWhiteSpace(EnderecoDestinoTexto);
 
     [ObservableProperty] private bool ativa = true;
 
@@ -96,6 +103,7 @@ public partial class GestorFrotasViewModel : ObservableObject
     private readonly Supabase.Client _supabaseClient;
 
     private List<VeiculoItem> _todosVeiculos = new();
+    private List<RotaItem> _todasRotas = new();
 
     public ObservableCollection<VeiculoItem> Veiculos { get; } = new();
     public ObservableCollection<RotaItem> Rotas { get; } = new();
@@ -106,6 +114,7 @@ public partial class GestorFrotasViewModel : ObservableObject
 
     [ObservableProperty] private string buscaVeiculo = string.Empty;
     [ObservableProperty] private string filtroStatusVeiculo = "Todos";
+    [ObservableProperty] private string buscaRota = string.Empty;
     [ObservableProperty] private bool carregando;
 
     public GestorFrotasViewModel(DatabaseService db, Supabase.Client supabaseClient)
@@ -116,6 +125,7 @@ public partial class GestorFrotasViewModel : ObservableObject
 
     partial void OnBuscaVeiculoChanged(string value) => AplicarFiltroVeiculos();
     partial void OnFiltroStatusVeiculoChanged(string value) => AplicarFiltroVeiculos();
+    partial void OnBuscaRotaChanged(string value) => AplicarFiltroRotas();
 
     public async Task CarregarDadosAsync()
     {
@@ -188,18 +198,34 @@ public partial class GestorFrotasViewModel : ObservableObject
             AplicarFiltroVeiculos();
 
             // 2. ROTAS PADRÃO
-            Rotas.Clear();
-            foreach (var r in rotas.OrderBy(x => x.CidadeOrigem))
+            _todasRotas = new List<RotaItem>();
+            foreach (var r in rotas.OrderBy(x => x.Nome ?? x.CidadeOrigem))
             {
-                Rotas.Add(new RotaItem
+                var ehEnd = string.Equals(r.TipoRota, "ENDERECO", StringComparison.OrdinalIgnoreCase);
+
+                var endOrigem = ehEnd
+                    ? string.Join(" - ", new[] { r.EnderecoOrigem, r.CepOrigem }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                    : string.Empty;
+
+                var endDestino = ehEnd
+                    ? string.Join(" - ", new[] { r.EnderecoDestino, r.CepDestino }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                    : string.Empty;
+
+                _todasRotas.Add(new RotaItem
                 {
                     Id = r.Id,
+                    Nome = r.Nome?.Trim() ?? string.Empty,
                     Trajeto = $"{r.CidadeOrigem} → {r.CidadeDestino}",
                     DistanciaTexto = $"{r.DistanciaEstimadaKm.ToString("N0", Pt)} KM",
+                    TipoRotaTexto = ehEnd ? "ENDEREÇO" : "CIDADES",
+                    EnderecoOrigemTexto = endOrigem,
+                    EnderecoDestinoTexto = endDestino,
                     Ativa = r.Ativo ?? true,
                     ModelOriginal = r
                 });
             }
+
+            AplicarFiltroRotas();
 
             // 3. PLANOS PREVENTIVOS POR KM
             Planos.Clear();
@@ -262,6 +288,10 @@ public partial class GestorFrotasViewModel : ObservableObject
         }
     }
 
+    // ==============================================================
+    // FILTROS
+    // ==============================================================
+
     private void AplicarFiltroVeiculos()
     {
         var termo = (BuscaVeiculo ?? string.Empty).Trim();
@@ -277,6 +307,21 @@ public partial class GestorFrotasViewModel : ObservableObject
         Veiculos.Clear();
         foreach (var item in filtrados)
             Veiculos.Add(item);
+    }
+
+    private void AplicarFiltroRotas()
+    {
+        var termo = (BuscaRota ?? string.Empty).Trim();
+        var filtradas = _todasRotas.Where(r =>
+            string.IsNullOrEmpty(termo) ||
+            r.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+            r.Trajeto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+            r.EnderecoOrigemTexto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+            r.EnderecoDestinoTexto.Contains(termo, StringComparison.OrdinalIgnoreCase));
+
+        Rotas.Clear();
+        foreach (var item in filtradas)
+            Rotas.Add(item);
     }
 
     // ==============================================================
@@ -338,6 +383,58 @@ public partial class GestorFrotasViewModel : ObservableObject
     // ==============================================================
     // COMANDOS DE ROTAS
     // ==============================================================
+
+    [RelayCommand]
+    private async Task InspecionarRotaAsync(RotaItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovaRotaPage)}?RotaId={item.Id}&Modo=inspecionar");
+    }
+
+    [RelayCommand]
+    private async Task EditarRotaAsync(RotaItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovaRotaPage)}?RotaId={item.Id}&Modo=editar");
+    }
+
+    [RelayCommand]
+    private async Task ExcluirRotaAsync(RotaItem? item)
+    {
+        if (item == null) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir rotas.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Confirmar Exclusão",
+            $"Deseja excluir a rota {item.Trajeto}?",
+            "Excluir",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            await _supabaseClient.From<Rota>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+
+            _todasRotas.Remove(item);
+            Rotas.Remove(item);
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta(
+                "Não foi possível excluir",
+                $"Se esta rota já possui viagens vinculadas, desative-a no switch em vez de excluir. Detalhe: {ex.Message}");
+        }
+    }
 
     [RelayCommand]
     private async Task AlternarStatusRotaAsync(RotaItem? item)

@@ -101,6 +101,8 @@ public static class MauiProgram
         // 7 Registro de Frota
         builder.Services.AddTransient<NovoVeiculoViewModel>();
         builder.Services.AddTransient<NovoVeiculoPage>();
+        builder.Services.AddTransient<NovaRotaViewModel>();
+        builder.Services.AddTransient<NovaRotaPage>();
 
 
 

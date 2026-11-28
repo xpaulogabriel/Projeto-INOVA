@@ -144,15 +144,20 @@
                     </VerticalStackLayout>
 
                     <!--  ROTAS PADRÃO  -->
-                    <VerticalStackLayout x:Name="ConteudoRotas" IsVisible="False" Spacing="16">
+                    <!--  ROTAS PADRÃO  -->
+                    <VerticalStackLayout x:Name="ConteudoRotas" IsVisible="False" Spacing="14">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Trechos e Rotas Padrão" TextColor="#0F172A" VerticalOptions="Center" />
                             <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaRotaClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA ROTA" TextColor="White" VerticalOptions="Center" />
                         </Grid>
 
+                        <Border Padding="12,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                            <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="13" HeightRequest="40" Placeholder="Buscar por cidade, endereço ou CEP..." PlaceholderColor="#94A3B8" Text="{Binding BuscaRota}" TextColor="#0F172A" />
+                        </Border>
+
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rotas}" Spacing="14">
                             <BindableLayout.EmptyView>
-                                <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhuma rota cadastrada." TextColor="#64748B" />
+                                <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhuma rota encontrada." TextColor="#64748B" />
                             </BindableLayout.EmptyView>
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RotaItem">
@@ -160,10 +165,65 @@
                                         <Border.Shadow>
                                             <Shadow Brush="Black" Opacity="0.06" Radius="3" Offset="0,1" />
                                         </Border.Shadow>
-                                        <VerticalStackLayout Spacing="10">
-                                            <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="{Binding Trajeto}" TextColor="#0F172A" />
+
+                                        <VerticalStackLayout Spacing="8">
+                                            <!--  NOME DA ROTA  -->
+                                            <Label
+                FontFamily="PoppinsBold"
+                FontSize="16"
+                IsVisible="{Binding TemNome}"
+                Text="{Binding Nome}"
+                TextColor="#0F172A" />
+
+                                            <!--  CIDADE A -> CIDADE B  |  TIPO DE ROTA  -->
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                <VerticalStackLayout Spacing="6" VerticalOptions="Center">
+                                                <Label
+                    Grid.Column="0"
+                    FontFamily="PoppinsSemiBold"
+                    FontSize="14"
+                    Text="{Binding Trajeto}"
+                    TextColor="#334155"
+                    VerticalOptions="Center" />
+
+                                                <Border
+                    Grid.Column="1"
+                    Padding="8,3"
+                    BackgroundColor="#E0F2FE"
+                    StrokeShape="RoundRectangle 6"
+                    StrokeThickness="0"
+                    VerticalOptions="Center">
+                                                    <Label
+                        FontFamily="PoppinsBold"
+                        FontSize="10"
+                        Text="{Binding TipoRotaTexto}"
+                        TextColor="#2C63B1" />
+                                                </Border>
+                                            </Grid>
+
+                                            <!--  ENDEREÇOS (ORIGEM EM CIMA, DESTINO EMBAIXO)  -->
+                                            <VerticalStackLayout IsVisible="{Binding TemEnderecos}" Spacing="3">
+                                                <Label FontFamily="PoppinsRegular" FontSize="12" TextColor="#64748B">
+                                                    <Label.FormattedText>
+                                                        <FormattedString>
+                                                            <Span FontFamily="PoppinsSemiBold" Text="Origem: " TextColor="#475569" />
+                                                            <Span Text="{Binding EnderecoOrigemTexto}" />
+                                                        </FormattedString>
+                                                    </Label.FormattedText>
+                                                </Label>
+
+                                                <Label FontFamily="PoppinsRegular" FontSize="12" TextColor="#64748B">
+                                                    <Label.FormattedText>
+                                                        <FormattedString>
+                                                            <Span FontFamily="PoppinsSemiBold" Text="Destino: " TextColor="#475569" />
+                                                            <Span Text="{Binding EnderecoDestinoTexto}" />
+                                                        </FormattedString>
+                                                    </Label.FormattedText>
+                                                </Label>
+                                            </VerticalStackLayout>
+
+                                            <!--  DISTÂNCIA PADRÃO + STATUS + SWITCH  -->
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                                                     <Label FontFamily="PoppinsRegular" FontSize="13" TextColor="#64748B">
                                                         <Label.FormattedText>
                                                             <FormattedString>
@@ -174,18 +234,25 @@
                                                     </Label>
                                                     <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="{Binding TextoStatus}" TextColor="{Binding CorStatus}" />
                                                 </VerticalStackLayout>
+
                                                 <VerticalStackLayout Grid.Column="1" HorizontalOptions="End" Spacing="2" VerticalOptions="Center">
                                                     <Switch HorizontalOptions="Center" IsToggled="{Binding Ativa}" OnColor="#16A34A" ThumbColor="White" Toggled="OnRotaSwitchToggled" />
                                                     <Label FontFamily="PoppinsSemiBold" FontSize="10" HorizontalTextAlignment="Center" Text="{Binding TextoSwitch}" TextColor="{Binding CorStatus}" />
                                                 </VerticalStackLayout>
                                             </Grid>
+
+                                            <!--  BOTÕES  -->
+                                            <HorizontalStackLayout Margin="0,4,0,0" Spacing="8">
+                                                <Button Padding="12,0" BackgroundColor="#F1F5F9" Clicked="OnInspecionarRotaClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Inspecionar" TextColor="#334155" />
+                                                <Button Padding="12,0" BackgroundColor="#E0F2FE" Clicked="OnEditarRotaClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Editar" TextColor="#2C63B1" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirRotaClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Excluir" TextColor="#DC2626" />
+                                            </HorizontalStackLayout>
                                         </VerticalStackLayout>
                                     </Border>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
-
                     <!--  PLANOS E REVISÕES  -->
                     <VerticalStackLayout x:Name="ConteudoPlanos" IsVisible="False" Spacing="16">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">

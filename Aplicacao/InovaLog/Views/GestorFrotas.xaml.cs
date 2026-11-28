@@ -76,7 +76,7 @@ public partial class GestorFrotasPage : ContentPage
 
     private async void OnNovaRotaClicked(object? sender, EventArgs e)
     {
-        await Navigation.PushAsync(new NovaRotaPage());
+        await Shell.Current.GoToAsync(nameof(NovaRotaPage));
     }
 
     private async void OnRegistrarServicoClicked(object? sender, EventArgs e)
@@ -100,5 +100,23 @@ public partial class GestorFrotasPage : ContentPage
     {
         if ((sender as BindableObject)?.BindingContext is VeiculoItem veiculo)
             _viewModel.ExcluirVeiculoCommand.Execute(veiculo);
+    }
+
+    private void OnInspecionarRotaClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is RotaItem rota)
+            _viewModel.InspecionarRotaCommand.Execute(rota);
+    }
+
+    private void OnEditarRotaClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is RotaItem rota)
+            _viewModel.EditarRotaCommand.Execute(rota);
+    }
+
+    private void OnExcluirRotaClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is RotaItem rota)
+            _viewModel.ExcluirRotaCommand.Execute(rota);
     }
 }

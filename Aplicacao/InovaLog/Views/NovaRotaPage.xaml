@@ -4,24 +4,21 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-    Title="Nova Rota"
+    xmlns:vm="clr-namespace:InovaLog.ViewModels"
+    x:Name="PaginaNovaRota"
+    Title="{Binding TituloPagina}"
+    x:DataType="vm:NovaRotaViewModel"
     BackgroundColor="#F8F8F8"
-    NavigationPage.HasNavigationBar="False">
+    Shell.NavBarIsVisible="False">
 
     <ContentPage.Behaviors>
-        <toolkit:StatusBarBehavior
-            StatusBarColor="#2C63B1"
-            StatusBarStyle="LightContent" />
+        <toolkit:StatusBarBehavior StatusBarColor="#2C63B1" StatusBarStyle="LightContent" />
     </ContentPage.Behaviors>
 
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
 
-        <!-- CABEÇALHO -->
-        <Grid
-            Grid.Row="0"
-            Padding="20,8,15,8"
-            HeightRequest="85">
-
+        <!--  CABEÇALHO  -->
+        <Grid Grid.Row="0" Padding="20,8,15,8" HeightRequest="85">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="1,0" EndPoint="1,1">
                     <GradientStop Offset="0.0" Color="#2C63B1" />
@@ -29,200 +26,152 @@
                 </LinearGradientBrush>
             </Grid.Background>
 
-            <Label
-                FontFamily="PoppinsSemiBold"
-                FontSize="22"
-                HorizontalOptions="Start"
-                Text="Nova Rota"
-                TextColor="White"
-                VerticalOptions="Center" />
+            <Label FontFamily="PoppinsSemiBold" FontSize="22" HorizontalOptions="Start" Text="{Binding TituloPagina}" TextColor="White" VerticalOptions="Center" />
         </Grid>
 
-        <!-- FORMULÁRIO -->
+        <!--  FORMULÁRIO  -->
         <ScrollView Grid.Row="1">
-            <VerticalStackLayout
-                Padding="20,20,20,25"
-                Spacing="0">
+            <VerticalStackLayout Padding="20,20,20,25" IsEnabled="{Binding PodeEditar}" Spacing="0">
 
-                <Label
-                    FontFamily="PoppinsSemiBold"
-                    FontSize="19"
-                    Text="Dados da Rota"
-                    TextColor="#0F172A" />
+                <Label FontFamily="PoppinsSemiBold" FontSize="19" Text="{Binding TituloPagina}" TextColor="#0F172A" />
+                <Label Margin="0,5,0,20" FontFamily="PoppinsRegular" FontSize="13" Text="{Binding SubtituloPagina}" TextColor="#64748B" />
 
-                <Label
-                    Margin="0,5,0,25"
-                    FontFamily="PoppinsRegular"
-                    FontSize="13"
-                    Text="Preencha a origem, o destino e a distância estimada do trecho."
-                    TextColor="#64748B" />
-
-                <!-- ORIGEM -->
+                <!--  NOME DA ROTA  -->
                 <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        WidthRequest="11"
-                        VerticalOptions="Center" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Origem"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Nome da Rota" TextColor="#0F172A" VerticalOptions="Center" />
                 </HorizontalStackLayout>
-
-                <Border
-                    Margin="0,5,0,25"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <Entry
-                        x:Name="TxtOrigem"
-                        BackgroundColor="Transparent"
-                        ClearButtonVisibility="WhileEditing"
-                        FontFamily="PoppinsRegular"
-                        FontSize="14"
-                        Placeholder="Informe a origem"
-                        PlaceholderColor="#94A3B8"
-                        TextColor="#334155" />
+                <Border Margin="0,5,0,18" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="14" Placeholder="Ex.: Expresso Sul de Minas" PlaceholderColor="#94A3B8" Text="{Binding NomeRota}" TextColor="#334155" />
                 </Border>
 
-                <!-- DESTINO -->
-                <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        WidthRequest="11"
-                        VerticalOptions="Center" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Destino"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
-                </HorizontalStackLayout>
-
-                <Border
-                    Margin="0,5,0,25"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <Entry
-                        x:Name="TxtDestino"
-                        BackgroundColor="Transparent"
-                        ClearButtonVisibility="WhileEditing"
-                        FontFamily="PoppinsRegular"
-                        FontSize="14"
-                        Placeholder="Informe o destino"
-                        PlaceholderColor="#94A3B8"
-                        TextColor="#334155" />
+                <!--  TIPO DE ROTA  -->
+                <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Tipo de Rota" TextColor="#0F172A" />
+                <Border Margin="0,5,0,18" Padding="10,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Picker FontFamily="PoppinsRegular" FontSize="14" SelectedIndex="{Binding TipoRotaIndex}" TextColor="#334155">
+                        <Picker.Items>
+                            <x:String>Padrão (Apenas Cidades)</x:String>
+                            <x:String>Detalhada (CEP e Endereço)</x:String>
+                        </Picker.Items>
+                    </Picker>
                 </Border>
 
-                <!-- DISTÂNCIA ESTIMADA -->
+                <ActivityIndicator Color="#2C63B1" IsRunning="{Binding CarregandoCidades}" IsVisible="{Binding CarregandoCidades}" />
+                <ActivityIndicator Color="#2C63B1" IsRunning="{Binding BuscandoCep}" IsVisible="{Binding BuscandoCep}" />
+
+                <!--  CEP + ENDEREÇO ORIGEM  -->
+                <VerticalStackLayout IsVisible="{Binding EhModoEndereco}" Spacing="0">
+                    <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="CEP de Origem" TextColor="#0F172A" />
+                    <Grid Margin="0,5,0,14" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Border Grid.Column="0" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                            <Entry BackgroundColor="Transparent" FontFamily="PoppinsRegular" FontSize="14" Keyboard="Numeric" Placeholder="Ex.: 37190-000" PlaceholderColor="#94A3B8" Text="{Binding CepOrigem}" TextColor="#334155" />
+                        </Border>
+                        <Button Grid.Column="1" Padding="14,0" BackgroundColor="#2C63B1" Command="{Binding BuscarCepOrigemCommand}" CornerRadius="18" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="42" Text="Buscar CEP" TextColor="White" />
+                    </Grid>
+
+                    <HorizontalStackLayout Spacing="8">
+                        <Ellipse Fill="#E66D17" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                        <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="Endereço de Origem" TextColor="#0F172A" />
+                    </HorizontalStackLayout>
+                    <Border Margin="0,5,0,14" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                        <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="14" Placeholder="Rua, número, bairro" PlaceholderColor="#94A3B8" Text="{Binding EnderecoOrigem}" TextColor="#334155" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <!--  CIDADE ORIGEM + SUGESTÕES IBGE  -->
                 <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        WidthRequest="11"
-                        VerticalOptions="Center" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Distância Estimada"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Cidade de Origem" TextColor="#0F172A" VerticalOptions="Center" />
                 </HorizontalStackLayout>
+                <Border Margin="0,5,0,4" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="14" Placeholder="Digite para pesquisar a cidade..." PlaceholderColor="#94A3B8" Text="{Binding CidadeOrigem}" TextColor="#334155" />
+                </Border>
 
-                <Border
-                    Margin="0,5,0,10"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
+                <Border Margin="0,0,0,16" Padding="8" BackgroundColor="White" IsVisible="{Binding MostrarSugestoesOrigem}" Stroke="#2C63B1" StrokeShape="RoundRectangle 14" StrokeThickness="1">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SugestoesOrigem}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Padding="10,8" BackgroundColor="#F8FAFC" StrokeShape="RoundRectangle 8" StrokeThickness="0">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding Source={x:Reference PaginaNovaRota}, Path=BindingContext.SelecionarCidadeOrigemCommand}" CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Label FontFamily="PoppinsMedium" FontSize="13" Text="{Binding .}" TextColor="#0F172A" />
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
 
-                    <Grid
-                        ColumnDefinitions="*,Auto"
-                        ColumnSpacing="8">
+                <!--  CEP + ENDEREÇO DESTINO  -->
+                <VerticalStackLayout Margin="0,14,0,0" IsVisible="{Binding EhModoEndereco}" Spacing="0">
+                    <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="CEP de Destino" TextColor="#0F172A" />
+                    <Grid Margin="0,5,0,14" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Border Grid.Column="0" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                            <Entry BackgroundColor="Transparent" FontFamily="PoppinsRegular" FontSize="14" Keyboard="Numeric" Placeholder="Ex.: 37002-000" PlaceholderColor="#94A3B8" Text="{Binding CepDestino}" TextColor="#334155" />
+                        </Border>
+                        <Button Grid.Column="1" Padding="14,0" BackgroundColor="#2C63B1" Command="{Binding BuscarCepDestinoCommand}" CornerRadius="18" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="42" Text="Buscar CEP" TextColor="White" />
+                    </Grid>
 
-                        <Entry
-                            x:Name="TxtDistancia"
-                            Grid.Column="0"
-                            BackgroundColor="Transparent"
-                            FontFamily="PoppinsRegular"
-                            FontSize="14"
-                            Keyboard="Numeric"
-                            Placeholder="Ex.: 250"
-                            PlaceholderColor="#94A3B8"
-                            TextColor="#334155" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Ellipse Fill="#E66D17" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                        <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="Endereço de Destino" TextColor="#0F172A" />
+                    </HorizontalStackLayout>
+                    <Border Margin="0,5,0,14" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                        <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="14" Placeholder="Rua, número, bairro" PlaceholderColor="#94A3B8" Text="{Binding EnderecoDestino}" TextColor="#334155" />
+                    </Border>
+                </VerticalStackLayout>
 
-                        <Label
-                            Grid.Column="1"
-                            Margin="0,0,5,0"
-                            FontFamily="PoppinsSemiBold"
-                            FontSize="14"
-                            Text="km"
-                            TextColor="#64748B"
-                            VerticalOptions="Center" />
+                <!--  CIDADE DESTINO + SUGESTÕES IBGE  -->
+                <HorizontalStackLayout Margin="0,14,0,0" Spacing="8">
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Cidade de Destino" TextColor="#0F172A" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Border Margin="0,5,0,4" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="14" Placeholder="Digite para pesquisar a cidade..." PlaceholderColor="#94A3B8" Text="{Binding CidadeDestino}" TextColor="#334155" />
+                </Border>
 
+                <Border Margin="0,0,0,16" Padding="8" BackgroundColor="White" IsVisible="{Binding MostrarSugestoesDestino}" Stroke="#2C63B1" StrokeShape="RoundRectangle 14" StrokeThickness="1">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SugestoesDestino}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Padding="10,8" BackgroundColor="#F8FAFC" StrokeShape="RoundRectangle 8" StrokeThickness="0">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding Source={x:Reference PaginaNovaRota}, Path=BindingContext.SelecionarCidadeDestinoCommand}" CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Label FontFamily="PoppinsMedium" FontSize="13" Text="{Binding .}" TextColor="#0F172A" />
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--  DISTÂNCIA ESTIMADA  -->
+                <HorizontalStackLayout Margin="0,14,0,0" Spacing="8">
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Distância Estimada" TextColor="#0F172A" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Border Margin="0,5,0,18" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Grid.Column="0" BackgroundColor="Transparent" FontFamily="PoppinsRegular" FontSize="14" Keyboard="Numeric" Placeholder="Ex.: 250" PlaceholderColor="#94A3B8" Text="{Binding DistanciaTexto}" TextColor="#334155" />
+                        <Label Grid.Column="1" Margin="0,0,5,0" FontFamily="PoppinsSemiBold" FontSize="14" Text="km" TextColor="#64748B" VerticalOptions="Center" />
                     </Grid>
                 </Border>
 
-                <!-- AVISO DE PREENCHIMENTO -->
-                <Label
-                    Margin="0,5,0,0"
-                    FontFamily="PoppinsSemiBold"
-                    FontSize="11"
-                    Text="TODOS OS DADOS SÃO OBRIGATÓRIOS"
-                    TextColor="#E66D17" />
+                <!--  OBSERVAÇÕES  -->
+                <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Observações (Opcional)" TextColor="#0F172A" />
+                <Border Margin="0,5,0,16" Padding="12,6" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 16" StrokeThickness="1">
+                    <Editor AutoSize="TextChanges" BackgroundColor="Transparent" FontFamily="PoppinsRegular" FontSize="14" MinimumHeightRequest="80" Placeholder="Instruções de descarga, pedágios, horários..." PlaceholderColor="#94A3B8" Text="{Binding Observacoes}" TextColor="#334155" />
+                </Border>
+
+                <ActivityIndicator Color="#2C63B1" IsRunning="{Binding EstaSalvando}" IsVisible="{Binding EstaSalvando}" />
 
             </VerticalStackLayout>
         </ScrollView>
 
-        <!-- RODAPÉ FIXO -->
-        <Grid
-            Grid.Row="2"
-            Padding="16,12"
-            BackgroundColor="White"
-            ColumnDefinitions="*,*"
-            ColumnSpacing="12">
-
-            <Button
-                Grid.Column="0"
-                Padding="12,0"
-                BackgroundColor="White"
-                BorderColor="#D1D5DB"
-                BorderWidth="1"
-                Clicked="OnCancelarClicked"
-                CornerRadius="9"
-                FontFamily="PoppinsSemiBold"
-                FontSize="12"
-                HeightRequest="44"
-                Text="CANCELAR"
-                TextColor="#334155" />
-
-            <Button
-                Grid.Column="1"
-                Padding="12,0"
-                BackgroundColor="#2C63B1"
-                Clicked="OnSalvarClicked"
-                CornerRadius="9"
-                FontFamily="PoppinsSemiBold"
-                FontSize="12"
-                HeightRequest="44"
-                Text="SALVAR"
-                TextColor="White" />
-
+        <!--  RODAPÉ FIXO  -->
+        <Grid Grid.Row="2" Padding="16,12" BackgroundColor="White" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Grid.Column="0" Padding="12,0" BackgroundColor="White" BorderColor="#D1D5DB" BorderWidth="1" Command="{Binding CancelarCommand}" CornerRadius="9" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="44" Text="{Binding TextoBotaoCancelar}" TextColor="#334155" />
+            <Button Grid.Column="1" Padding="12,0" BackgroundColor="#2C63B1" Command="{Binding SalvarCommand}" CornerRadius="9" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="44" IsEnabled="{Binding PodeSalvar}" IsVisible="{Binding MostrarBotaoSalvar}" Text="{Binding TextoBotaoSalvar}" TextColor="White" />
         </Grid>
 
     </Grid>
