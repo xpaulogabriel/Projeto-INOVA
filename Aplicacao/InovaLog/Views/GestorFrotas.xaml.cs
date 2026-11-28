@@ -1,31 +1,35 @@
+using InovaLog.ViewModels;
 
 namespace InovaLog.Views;
 
 public partial class GestorFrotasPage : ContentPage
 {
-    public GestorFrotasPage()
+    private readonly GestorFrotasViewModel _viewModel;
+    private bool _carregandoTela;
+
+    public GestorFrotasPage(GestorFrotasViewModel viewModel)
     {
         InitializeComponent();
+        _viewModel = viewModel;
+        BindingContext = _viewModel;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+
+        _carregandoTela = true;
+        await _viewModel.CarregarDadosAsync();
+        _carregandoTela = false;
     }
 
     // =========================
     // ABAS
     // =========================
 
-    private void OnVeiculosTapped(object? sender, TappedEventArgs e)
-    {
-        MostrarAba(0);
-    }
-
-    private void OnRotasTapped(object? sender, TappedEventArgs e)
-    {
-        MostrarAba(1);
-    }
-
-    private void OnPlanosTapped(object? sender, TappedEventArgs e)
-    {
-        MostrarAba(2);
-    }
+    private void OnVeiculosTapped(object? sender, TappedEventArgs e) => MostrarAba(0);
+    private void OnRotasTapped(object? sender, TappedEventArgs e) => MostrarAba(1);
+    private void OnPlanosTapped(object? sender, TappedEventArgs e) => MostrarAba(2);
 
     private void MostrarAba(int aba)
     {
@@ -40,47 +44,40 @@ public partial class GestorFrotasPage : ContentPage
 
     private static void ConfigurarAba(Border aba, bool selecionada)
     {
-        aba.BackgroundColor = selecionada
-            ? Color.FromArgb("#1675F8")
-            : Colors.White;
-
-        aba.Stroke = selecionada
-            ? Colors.Transparent
-            : Color.FromArgb("#E2E8F0");
+        aba.BackgroundColor = selecionada ? Color.FromArgb("#1675F8") : Colors.White;
+        aba.Stroke = selecionada ? Colors.Transparent : Color.FromArgb("#E2E8F0");
 
         if (aba.Content is Label texto)
         {
-            texto.TextColor = selecionada
-                ? Colors.White
-                : Color.FromArgb("#64748B");
-
-            texto.FontFamily = selecionada
-                ? "PoppinsSemiBold"
-                : "PoppinsMedium";
+            texto.TextColor = selecionada ? Colors.White : Color.FromArgb("#64748B");
+            texto.FontFamily = selecionada ? "PoppinsSemiBold" : "PoppinsMedium";
         }
     }
 
     // =========================
-    // NOVO VEÍCULO
+    // AÇÕES
     // =========================
+
+    private void OnRotaSwitchToggled(object? sender, ToggledEventArgs e)
+    {
+        if (_carregandoTela) return;
+
+        if ((sender as BindableObject)?.BindingContext is RotaItem rota)
+        {
+            if (rota.ModelOriginal.Ativo == e.Value) return;
+            _viewModel.AlternarStatusRotaCommand.Execute(rota);
+        }
+    }
 
     private async void OnNovoVeiculoClicked(object? sender, EventArgs e)
     {
-        await Navigation.PushAsync(new NovoVeiculoPage());
+        await Shell.Current.GoToAsync(nameof(NovoVeiculoPage));
     }
-
-    // =========================
-    // NOVA ROTA
-    // =========================
 
     private async void OnNovaRotaClicked(object? sender, EventArgs e)
     {
         await Navigation.PushAsync(new NovaRotaPage());
     }
-
-    // =========================
-    // REGISTRAR SERVIÇO
-    // =========================
 
     private async void OnRegistrarServicoClicked(object? sender, EventArgs e)
     {

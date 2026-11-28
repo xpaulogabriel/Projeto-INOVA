@@ -98,6 +98,10 @@ public static class MauiProgram
         builder.Services.AddTransient<MinhaContaViewModel>();
         builder.Services.AddTransient<MinhaContaPage>();
 
+        // 7 Registro de Frota
+        builder.Services.AddTransient<NovoVeiculoViewModel>();
+        builder.Services.AddTransient<NovoVeiculoPage>();
+
 
 
 #if DEBUG

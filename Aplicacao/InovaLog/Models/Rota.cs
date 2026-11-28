@@ -12,13 +12,33 @@ namespace InovaLog.Models
         [Postgrest.Attributes.PrimaryKey("id", false)]
         public string Id { get; set; }
 
+        [SQLite.Column("tipo_rota")]
+        [Postgrest.Attributes.Column("tipo_rota")]
+        public string TipoRota { get; set; } = "CIDADE";
+
         [SQLite.Column("cidade_origem")]
         [Postgrest.Attributes.Column("cidade_origem")]
         public string CidadeOrigem { get; set; }
 
+        [SQLite.Column("cep_origem")]
+        [Postgrest.Attributes.Column("cep_origem")]
+        public string? CepOrigem { get; set; }
+
+        [SQLite.Column("endereco_origem")]
+        [Postgrest.Attributes.Column("endereco_origem")]
+        public string? EnderecoOrigem { get; set; }
+
         [SQLite.Column("cidade_destino")]
         [Postgrest.Attributes.Column("cidade_destino")]
         public string CidadeDestino { get; set; }
+
+        [SQLite.Column("cep_destino")]
+        [Postgrest.Attributes.Column("cep_destino")]
+        public string? CepDestino { get; set; }
+
+        [SQLite.Column("endereco_destino")]
+        [Postgrest.Attributes.Column("endereco_destino")]
+        public string? EnderecoDestino { get; set; }
 
         [SQLite.Column("distancia_estimada_km")]
         [Postgrest.Attributes.Column("distancia_estimada_km")]

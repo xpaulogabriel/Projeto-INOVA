@@ -36,6 +36,10 @@ namespace InovaLog.Models
         [Postgrest.Attributes.Column("status")]
         public string Status { get; set; }
 
+        [SQLite.Column("motorista_responsavel_id")]
+        [Postgrest.Attributes.Column("motorista_responsavel_id")]
+        public string? MotoristaResponsavelId { get; set; }
+
         [SQLite.Column("ativo")]
         [Postgrest.Attributes.Column("ativo")]
         public bool? Ativo { get; set; }
