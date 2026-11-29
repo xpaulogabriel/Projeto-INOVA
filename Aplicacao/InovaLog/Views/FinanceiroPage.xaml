@@ -220,13 +220,57 @@
                         <Button BackgroundColor="#E0F2FE" Command="{Binding CarregarMaisTransacoesCommand}" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="40" IsVisible="{Binding TemMaisTransacoes}" Text="Carregar mais lançamentos" TextColor="#2C63B1" />
                     </VerticalStackLayout>
 
-                    <!--  ABA 2: FINANCIAMENTOS (SERÁ CONECTADA NA ETAPA 5.3)  -->
+                    <!--  ABA 2: FINANCIAMENTOS  -->
                     <VerticalStackLayout x:Name="ConteudoFinanciamentos" IsVisible="False" Spacing="14">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Contratos e Financiamentos" TextColor="#0F172A" VerticalOptions="Center" />
                             <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaDividaClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA DÍVIDA" TextColor="White" VerticalOptions="Center" />
                         </Grid>
-                        <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Contratos ativos serão carregados na Etapa 5.3." TextColor="#64748B" />
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Financiamentos}" Spacing="14">
+                            <BindableLayout.EmptyView>
+                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhum financiamento cadastrado." TextColor="#64748B" />
+                            </BindableLayout.EmptyView>
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FinanciamentoItem">
+                                    <Border Padding="16" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" StrokeThickness="1">
+                                        <VerticalStackLayout Spacing="10">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <Label FontFamily="PoppinsBold" FontSize="15" Text="{Binding Descricao}" TextColor="#0F172A" VerticalOptions="Center" />
+                                                <Button Grid.Column="1" Padding="10,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" Text="Excluir" TextColor="#DC2626" />
+                                            </Grid>
+
+                                            <Label FontFamily="PoppinsMedium" FontSize="12" Text="{Binding ResumoValores}" TextColor="#334155" />
+                                            <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding ResumoQuitacao}" TextColor="#64748B" />
+
+                                            <VerticalStackLayout Spacing="4">
+                                                <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="{Binding ProgressoTexto}" TextColor="#1D61D2" />
+                                                <ProgressBar Progress="{Binding Progresso}" ProgressColor="#10B981" />
+                                            </VerticalStackLayout>
+
+                                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Parcelas}" Spacing="6">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ParcelaFinanciamentoItem">
+                                                        <Border Padding="10,8" BackgroundColor="#F8FAFC" StrokeShape="RoundRectangle 10" StrokeThickness="0">
+                                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                                <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="Center">
+                                                                    <Label FontFamily="PoppinsMedium" FontSize="12" Text="{Binding Titulo}" TextColor="#0F172A" />
+                                                                    <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="{Binding ValorTexto}" TextColor="#475569" />
+                                                                </VerticalStackLayout>
+
+                                                                <Label Grid.Column="1" FontFamily="PoppinsBold" FontSize="10" Text="{Binding StatusTexto}" TextColor="{Binding CorTextoStatus}" VerticalOptions="Center" />
+
+                                                                <Button Grid.Column="2" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnPagarParcelaClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="10" HeightRequest="28" IsVisible="{Binding EhPendente}" Text="✓ Pagar" TextColor="#15803D" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </VerticalStackLayout>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
 
                     <!--  ABA 3: PROJEÇÕES (SERÁ CONECTADA NA ETAPA 5.4)  -->

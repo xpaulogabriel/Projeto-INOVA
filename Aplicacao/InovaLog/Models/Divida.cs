@@ -39,5 +39,9 @@ namespace InovaLog.Models
         [SQLite.Column("criado_em")]
         [Postgrest.Attributes.Column("criado_em")]
         public DateTime? CriadoEm { get; set; }
+
+        [SQLite.Column("valor_quitacao_antecipada")]
+        [Postgrest.Attributes.Column("valor_quitacao_antecipada")]
+        public decimal? ValorQuitacaoAntecipada { get; set; }
     }
 }

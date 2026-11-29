@@ -1,18 +1,12 @@
+using InovaLog.ViewModels;
 
 namespace InovaLog.Views;
 
 public partial class NovaDividaPage : ContentPage
 {
-    public NovaDividaPage()
+    public NovaDividaPage(NovaDividaViewModel viewModel)
     {
         InitializeComponent();
-    }
-
-    // Botão Cancelar: retorna para Financeiro.
-    private async void OnCancelarClicked(
-        object? sender,
-        EventArgs e)
-    {
-        await Navigation.PopAsync();
+        BindingContext = viewModel;
     }
 }

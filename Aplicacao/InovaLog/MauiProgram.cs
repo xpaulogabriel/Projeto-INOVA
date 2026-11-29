@@ -123,6 +123,8 @@ public static class MauiProgram
         builder.Services.AddTransient<FinanceiroPage>();
         builder.Services.AddTransient<NovaMovimentacaoViewModel>();
         builder.Services.AddTransient<NovaDespesaPag>();
+        builder.Services.AddTransient<NovaDividaViewModel>();
+        builder.Services.AddTransient<NovaDividaPage>();
 
 
 

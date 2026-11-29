@@ -40,6 +40,28 @@ public class MovimentacaoItem
     public Movimentacao ModelOriginal { get; init; } = null!;
 }
 
+public class ParcelaFinanciamentoItem
+{
+    public string Titulo { get; init; } = string.Empty;
+    public string ValorTexto { get; init; } = string.Empty;
+    public string StatusTexto { get; init; } = string.Empty;
+    public bool EhPendente { get; init; }
+    public Color CorTextoStatus { get; init; } = Color.FromArgb("#EA580C");
+    public Movimentacao ModelOriginal { get; init; } = null!;
+}
+
+public class FinanciamentoItem
+{
+    public string Id { get; init; } = string.Empty;
+    public string Descricao { get; init; } = string.Empty;
+    public string ResumoValores { get; init; } = string.Empty;
+    public string ResumoQuitacao { get; init; } = string.Empty;
+    public double Progresso { get; init; }
+    public string ProgressoTexto { get; init; } = string.Empty;
+    public Divida ModelOriginal { get; init; } = null!;
+    public ObservableCollection<ParcelaFinanciamentoItem> Parcelas { get; } = new();
+}
+
 public partial class FinanceiroViewModel : ObservableObject
 {
     private static readonly CultureInfo Pt = new("pt-BR");
@@ -55,6 +77,7 @@ public partial class FinanceiroViewModel : ObservableObject
     private int _exibidas = TamanhoPagina;
 
     public ObservableCollection<MovimentacaoItem> Transacoes { get; } = new();
+    public ObservableCollection<FinanciamentoItem> Financiamentos { get; } = new();
     public List<string> OpcoesFiltroTipo { get; } = new() { "Todas", "Receitas", "Despesas", "Pendentes", "Inativos" };
 
     [ObservableProperty] private DateTime mesReferencia = new(DateTime.Today.Year, DateTime.Today.Month, 1);
@@ -104,6 +127,8 @@ public partial class FinanceiroViewModel : ObservableObject
                 var respMovs = await _supabaseClient.From<Movimentacao>().Get();
                 var respCats = await _supabaseClient.From<Categoria>().Get();
                 var respViagens = await _supabaseClient.From<Viagem>().Get();
+                var respDividas = await _supabaseClient.From<Divida>().Get();
+                await _db.ReplaceAllSyncedAsync(respDividas.Models);
 
                 await _db.ReplaceAllSyncedAsync(respMovs.Models);
                 if (respCats.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respCats.Models);
@@ -111,7 +136,11 @@ public partial class FinanceiroViewModel : ObservableObject
             }
 
             _todasMovimentacoes = await _db.GetAllAsync<Movimentacao>();
+            _mapaCategorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+            _mapaViagens = (await _db.GetAllAsync<Viagem>()).ToDictionary(v => v.Id, v => v);
+
             RecalcularResumo();
+            await CarregarFinanciamentosAsync();
         }
         catch (Exception ex)
         {
@@ -251,22 +280,6 @@ public partial class FinanceiroViewModel : ObservableObject
                  nomeCat.Contains("diesel", StringComparison.OrdinalIgnoreCase) ||
                  (m.QuantidadeLitros ?? 0) > 0);
             var pago = string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase);
-
-            if (ehEntrada)
-            {
-                receitasTotal += m.Valor;
-                if (pago) receitasPagas += m.Valor;
-            }
-            else if (ehCombustivel)
-            {
-                combustivelTotal += m.Valor;
-                if (pago) combustivelPago += m.Valor;
-            }
-            else
-            {
-                outrasDespesasTotal += m.Valor;
-                if (pago) outrasDespesasPagas += m.Valor;
-            }
 
             var ativo = m.Ativo ?? true;
 
@@ -636,6 +649,124 @@ public partial class FinanceiroViewModel : ObservableObject
         catch (Exception ex)
         {
             await ExibirAlerta("Erro", $"Não foi possível excluir definitivamente: {ex.Message}");
+        }
+    }
+    private async Task CarregarFinanciamentosAsync()
+    {
+        var dividas = await _db.GetAllAsync<Divida>();
+        var movsAtivas = _todasMovimentacoes.Where(m => (m.Ativo ?? true) && !string.IsNullOrWhiteSpace(m.DividaId)).ToList();
+
+        Financiamentos.Clear();
+        foreach (var d in dividas.OrderByDescending(x => x.CriadoEm))
+        {
+            var parcelas = movsAtivas
+                .Where(m => m.DividaId == d.Id)
+                .OrderBy(m => m.NumeroParcela ?? 0)
+                .ThenBy(m => m.DataVencimento)
+                .ToList();
+
+            var totalParcelas = d.QuantidadeParcelas > 0 ? d.QuantidadeParcelas : parcelas.Count;
+            var pagas = parcelas.Count(p => string.Equals(p.Status, "PAGO", StringComparison.OrdinalIgnoreCase));
+            var pendentes = Math.Max(0, totalParcelas - pagas);
+            var saldoDevedor = parcelas.Where(p => !string.Equals(p.Status, "PAGO", StringComparison.OrdinalIgnoreCase)).Sum(p => p.Valor);
+
+            var quitacaoInfo = d.ValorQuitacaoAntecipada.HasValue && d.ValorQuitacaoAntecipada.Value > 0
+                ? $"Quitação antecipada: {d.ValorQuitacaoAntecipada.Value.ToString("C2", Pt)} • "
+                : "";
+
+            var item = new FinanciamentoItem
+            {
+                Id = d.Id,
+                Descricao = d.Descricao,
+                ResumoValores = $"Total: {d.ValorTotal.ToString("C2", Pt)} ({totalParcelas}x de {d.ValorParcela.ToString("C2", Pt)})",
+                ResumoQuitacao = $"{quitacaoInfo}Saldo devedor: {saldoDevedor.ToString("C2", Pt)}",
+                Progresso = totalParcelas > 0 ? (double)pagas / totalParcelas : 0,
+                ProgressoTexto = $"{pagas}/{totalParcelas} pagas • {pendentes} pendente(s)",
+                ModelOriginal = d
+            };
+
+            foreach (var p in parcelas)
+            {
+                var pago = string.Equals(p.Status, "PAGO", StringComparison.OrdinalIgnoreCase);
+                item.Parcelas.Add(new ParcelaFinanciamentoItem
+                {
+                    Titulo = $"Parcela {p.NumeroParcela}/{totalParcelas} ({p.DataVencimento:dd/MM/yyyy})",
+                    ValorTexto = p.Valor.ToString("C2", Pt),
+                    StatusTexto = pago ? "PAGA" : "PENDENTE",
+                    EhPendente = !pago,
+                    CorTextoStatus = pago ? Color.FromArgb("#15803D") : Color.FromArgb("#EA580C"),
+                    ModelOriginal = p
+                });
+            }
+
+            Financiamentos.Add(item);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PagarParcelaAsync(ParcelaFinanciamentoItem? parcela)
+    {
+        if (parcela == null || !parcela.EhPendente) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para registrar o pagamento.");
+            return;
+        }
+
+        try
+        {
+            parcela.ModelOriginal.Status = "PAGO";
+            parcela.ModelOriginal.DataPagamento = DateTime.Today;
+
+            await _supabaseClient.From<Movimentacao>().Update(parcela.ModelOriginal);
+            await _db.SaveAsync(parcela.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível pagar a parcela: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExcluirFinanciamentoAsync(FinanciamentoItem? item)
+    {
+        if (item == null) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir o contrato.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Excluir Financiamento",
+            $"Deseja excluir o contrato \"{item.Descricao}\" e inativar suas parcelas pendentes?",
+            "Excluir",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            foreach (var p in item.Parcelas.Where(x => x.EhPendente))
+            {
+                p.ModelOriginal.Ativo = false;
+                await _supabaseClient.From<Movimentacao>().Update(p.ModelOriginal);
+                await _db.SaveAsync(p.ModelOriginal);
+            }
+
+            await _supabaseClient.From<Divida>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Não foi possível excluir", $"Se já existem parcelas pagas vinculadas, o contrato não pode ser removido fisicamente. Detalhe: {ex.Message}");
         }
     }
 }
