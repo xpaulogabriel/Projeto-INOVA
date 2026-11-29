@@ -58,6 +58,10 @@ public partial class FinanceiroViewModel : ObservableObject
     [ObservableProperty] private bool mostrarTodosMeses;
     [ObservableProperty] private string periodoTexto = string.Empty;
 
+    [ObservableProperty] private bool usarPeriodoPersonalizado;
+    [ObservableProperty] private DateTime dataInicioFiltro = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    [ObservableProperty] private DateTime dataFimFiltro = DateTime.Today;
+
     [ObservableProperty] private string saldoRealizadoTexto = "R$ 0,00";
     [ObservableProperty] private string saldoPrevistoTexto = "Previsto (c/ pendentes): R$ 0,00";
     [ObservableProperty] private Color corSaldo = Color.FromArgb("#0F172A");
@@ -103,7 +107,9 @@ public partial class FinanceiroViewModel : ObservableObject
                 await _db.ReplaceAllSyncedAsync(respViagens.Models);
             }
 
-            _todasMovimentacoes = await _db.GetAllAsync<Movimentacao>();
+            _todasMovimentacoes = (await _db.GetAllAsync<Movimentacao>())
+                .Where(m => m.Ativo ?? true)
+                .ToList();
             _mapaCategorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
             _mapaViagens = (await _db.GetAllAsync<Viagem>()).ToDictionary(v => v.Id, v => v);
 
@@ -123,6 +129,7 @@ public partial class FinanceiroViewModel : ObservableObject
     private void MesAnterior()
     {
         MostrarTodosMeses = false;
+        UsarPeriodoPersonalizado = false;
         MesReferencia = MesReferencia.AddMonths(-1);
         AtualizarTextoPeriodo();
         RecalcularResumo();
@@ -132,15 +139,70 @@ public partial class FinanceiroViewModel : ObservableObject
     private void ProximoMes()
     {
         MostrarTodosMeses = false;
+        UsarPeriodoPersonalizado = false;
         MesReferencia = MesReferencia.AddMonths(1);
         AtualizarTextoPeriodo();
         RecalcularResumo();
     }
 
     [RelayCommand]
-    private void AlternarTodosMeses()
+    private async Task EscolherPeriodoAsync()
     {
-        MostrarTodosMeses = !MostrarTodosMeses;
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        var opcao = await pagina.DisplayActionSheetAsync(
+            "Selecionar Período",
+            "Cancelar",
+            null,
+            "Mês Atual",
+            "Escolher Mês/Ano (ex.: 04/2020)",
+            "Período Personalizado (De / Até)",
+            "Todos os Períodos");
+
+        if (string.IsNullOrWhiteSpace(opcao) || opcao == "Cancelar") return;
+
+        if (opcao == "Mês Atual")
+        {
+            MostrarTodosMeses = false;
+            UsarPeriodoPersonalizado = false;
+            MesReferencia = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        }
+        else if (opcao.StartsWith("Escolher Mês/Ano"))
+        {
+            var entrada = await pagina.DisplayPromptAsync(
+                "Ir para Mês/Ano",
+                "Digite no formato MM/AAAA (ex.: 04/2020):",
+                accept: "Ir",
+                cancel: "Cancelar",
+                placeholder: "04/2020",
+                initialValue: MesReferencia.ToString("MM/yyyy"));
+
+            if (string.IsNullOrWhiteSpace(entrada)) return;
+
+            if (DateTime.TryParseExact($"01/{entrada.Trim()}", "dd/MM/yyyy", Pt, DateTimeStyles.None, out var dataEscolhida))
+            {
+                MostrarTodosMeses = false;
+                UsarPeriodoPersonalizado = false;
+                MesReferencia = dataEscolhida;
+            }
+            else
+            {
+                await ExibirAlerta("Formato inválido", "Use o formato MM/AAAA, como 04/2020.");
+                return;
+            }
+        }
+        else if (opcao.StartsWith("Período Personalizado"))
+        {
+            MostrarTodosMeses = false;
+            UsarPeriodoPersonalizado = true;
+        }
+        else if (opcao == "Todos os Períodos")
+        {
+            UsarPeriodoPersonalizado = false;
+            MostrarTodosMeses = true;
+        }
+
         AtualizarTextoPeriodo();
         RecalcularResumo();
     }
@@ -153,6 +215,12 @@ public partial class FinanceiroViewModel : ObservableObject
             return;
         }
 
+        if (UsarPeriodoPersonalizado)
+        {
+            PeriodoTexto = $"{DataInicioFiltro:dd/MM/yy} até {DataFimFiltro:dd/MM/yy}";
+            return;
+        }
+
         var texto = MesReferencia.ToString("MMMM yyyy", Pt);
         PeriodoTexto = char.ToUpper(texto[0]) + texto[1..];
     }
@@ -160,10 +228,14 @@ public partial class FinanceiroViewModel : ObservableObject
     private void RecalcularResumo()
     {
         var doPeriodo = MostrarTodosMeses
-            ? _todasMovimentacoes
-            : _todasMovimentacoes.Where(m =>
-                m.DataVencimento.Year == MesReferencia.Year &&
-                m.DataVencimento.Month == MesReferencia.Month).ToList();
+             ? _todasMovimentacoes
+             : UsarPeriodoPersonalizado
+                 ? _todasMovimentacoes.Where(m =>
+                     m.DataVencimento.Date >= DataInicioFiltro.Date &&
+                     m.DataVencimento.Date <= DataFimFiltro.Date).ToList()
+                 : _todasMovimentacoes.Where(m =>
+                     m.DataVencimento.Year == MesReferencia.Year &&
+                     m.DataVencimento.Month == MesReferencia.Month).ToList();
 
         decimal receitasTotal = 0, receitasPagas = 0;
         decimal combustivelTotal = 0, combustivelPago = 0;
@@ -351,8 +423,9 @@ public partial class FinanceiroViewModel : ObservableObject
 
         try
         {
-            await _supabaseClient.From<Movimentacao>().Delete(item.ModelOriginal);
-            await _db.DeleteAsync(item.ModelOriginal);
+            item.ModelOriginal.Ativo = false;
+            await _supabaseClient.From<Movimentacao>().Update(item.ModelOriginal);
+            await _db.SaveAsync(item.ModelOriginal);
             await CarregarDadosAsync();
         }
         catch (Exception ex)
@@ -467,5 +540,23 @@ public partial class FinanceiroViewModel : ObservableObject
         var pagina = Application.Current?.Windows[0].Page;
         if (pagina != null)
             await pagina.DisplayAlertAsync(titulo, mensagem, "OK");
+    }
+
+    partial void OnDataInicioFiltroChanged(DateTime value)
+    {
+        if (UsarPeriodoPersonalizado)
+        {
+            AtualizarTextoPeriodo();
+            RecalcularResumo();
+        }
+    }
+
+    partial void OnDataFimFiltroChanged(DateTime value)
+    {
+        if (UsarPeriodoPersonalizado)
+        {
+            AtualizarTextoPeriodo();
+            RecalcularResumo();
+        }
     }
 }

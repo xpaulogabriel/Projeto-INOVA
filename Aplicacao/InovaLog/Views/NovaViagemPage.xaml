@@ -97,6 +97,49 @@
                         <Label Grid.Column="1" FontFamily="PoppinsSemiBold" FontSize="14" Text="KM" TextColor="#64748B" VerticalOptions="Center" />
                     </Grid>
                 </Border>
+                <!--  RECEITA DO FRETE (SOMENTE IDA COM CARGA)  -->
+                <Border
+                    Margin="0,0,0,18"
+                    Padding="14"
+                    BackgroundColor="#ECFDF5"
+                    IsVisible="{Binding EhIdaComCarga}"
+                    Stroke="#A7F3D0"
+                    StrokeShape="RoundRectangle 18"
+                    StrokeThickness="1">
+
+                    <VerticalStackLayout Spacing="12">
+                        <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="Receita do Frete (Gera Entrada no Financeiro)" TextColor="#047857" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="Valor do Frete (R$)" TextColor="#0F172A" />
+                                <Border Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                                    <Entry
+                                        BackgroundColor="Transparent"
+                                        FontFamily="PoppinsRegular"
+                                        FontSize="14"
+                                        Keyboard="Numeric"
+                                        Placeholder="0,00"
+                                        PlaceholderColor="#94A3B8"
+                                        Text="{Binding ValorFreteTexto}"
+                                        TextColor="#334155" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="Recebimento" TextColor="#0F172A" />
+                                <Border Padding="8,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                                    <Picker FontFamily="PoppinsRegular" FontSize="13" SelectedIndex="{Binding StatusFreteIndex}" TextColor="#334155">
+                                        <Picker.Items>
+                                            <x:String>Recebido</x:String>
+                                            <x:String>A Receber</x:String>
+                                        </Picker.Items>
+                                    </Picker>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
 
                 <ActivityIndicator Color="#2C63B1" IsRunning="{Binding EstaSalvando}" IsVisible="{Binding EstaSalvando}" />
 

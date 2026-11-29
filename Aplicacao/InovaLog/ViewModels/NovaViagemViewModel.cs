@@ -29,6 +29,7 @@ public partial class NovaViagemViewModel : ObservableObject
     private readonly Supabase.Client _supabaseClient;
     private readonly DatabaseService _db;
     private Viagem? _viagemEmEdicao;
+    private Movimentacao? _freteEmEdicao;
     private List<Motorista> _listaMotoristas = new();
 
     public ObservableCollection<VeiculoOpcao> Veiculos { get; } = new();
@@ -47,6 +48,11 @@ public partial class NovaViagemViewModel : ObservableObject
     [ObservableProperty] private MotoristaOpcao? motoristaSelecionado;
     [ObservableProperty] private ViagemIdaOpcao? viagemIdaSelecionada;
     [ObservableProperty] private string hodometroInicialTexto = string.Empty;
+    [ObservableProperty] private string valorFreteTexto = string.Empty;
+
+    // 0 = Já Recebido (PAGO) | 1 = A Receber (PENDENTE)
+    [ObservableProperty] private int statusFreteIndex = 1;
+
     [ObservableProperty] private string alertaCnh = string.Empty;
     [ObservableProperty] private bool estaSalvando;
 
@@ -56,6 +62,7 @@ public partial class NovaViagemViewModel : ObservableObject
     public bool MostrarBotaoSalvar => !EhInspecao;
     public bool PodeSalvar => !EstaSalvando && !EhInspecao;
     public bool EhRetornoVazio => TipoViagemIndex == 1;
+    public bool EhIdaComCarga => !EhRetornoVazio;
     public bool TemAlertaCnh => !string.IsNullOrWhiteSpace(AlertaCnh);
 
     public string TituloPagina => Modo?.ToLowerInvariant() switch
@@ -75,7 +82,13 @@ public partial class NovaViagemViewModel : ObservableObject
     }
 
     partial void OnEstaSalvandoChanged(bool value) => OnPropertyChanged(nameof(PodeSalvar));
-    partial void OnTipoViagemIndexChanged(int value) => OnPropertyChanged(nameof(EhRetornoVazio));
+
+    partial void OnTipoViagemIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(EhRetornoVazio));
+        OnPropertyChanged(nameof(EhIdaComCarga));
+    }
+
     partial void OnAlertaCnhChanged(string value) => OnPropertyChanged(nameof(TemAlertaCnh));
 
     partial void OnModoChanged(string value)
@@ -127,10 +140,8 @@ public partial class NovaViagemViewModel : ObservableObject
 
     public async Task InicializarAsync()
     {
-        // 1. Preenche imediatamente com o cache local (evita Picker vazio)
         await PopularListasDoCacheAsync();
 
-        // 2. Sincroniza em segundo plano com o Supabase se estiver online e logado
         try
         {
             if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
@@ -169,7 +180,7 @@ public partial class NovaViagemViewModel : ObservableObject
         var rotaSelId = RotaSelecionada?.Id;
         var motSelId = MotoristaSelecionado?.Id;
 
-        // 1. Motoristas (usa UsuarioId porque viagens.motorista_id referencia usuarios.id)
+        // 1. Motoristas
         Motoristas.Clear();
         foreach (var m in _listaMotoristas)
         {
@@ -260,6 +271,19 @@ public partial class NovaViagemViewModel : ObservableObject
         TipoViagemIndex = (_viagemEmEdicao.TipoViagem ?? "").Contains("RETORNO", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         ViagemIdaSelecionada = ViagensIda.FirstOrDefault(v => v.Id == _viagemEmEdicao.ViagemOrigemId) ?? ViagensIda.FirstOrDefault();
         HodometroInicialTexto = _viagemEmEdicao.HodometroInicial.ToString("0.##", Pt);
+
+        var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+        var movsViagem = (await _db.GetAllAsync<Movimentacao>()).Where(m => m.ViagemId == id);
+
+        _freteEmEdicao = movsViagem.FirstOrDefault(m =>
+            categorias.TryGetValue(m.CategoriaId, out var c) &&
+            string.Equals(c.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
+
+        if (_freteEmEdicao != null)
+        {
+            ValorFreteTexto = _freteEmEdicao.Valor.ToString("0.00", Pt);
+            StatusFreteIndex = string.Equals(_freteEmEdicao.Status, "PAGO", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+        }
     }
 
     [RelayCommand]
@@ -312,9 +336,11 @@ public partial class NovaViagemViewModel : ObservableObject
                 };
 
                 var resp = await _supabaseClient.From<Viagem>().Insert(nova);
-                await _db.SaveAsync(resp.Models.FirstOrDefault() ?? nova);
+                var viagemSalva = resp.Models.FirstOrDefault() ?? nova;
+                await _db.SaveAsync(viagemSalva);
 
-                // Marca o veículo como "Em viagem" e atualiza hodômetro se maior
+                await SalvarFreteViagemAsync(viagemSalva);
+
                 var veic = VeiculoSelecionado.Model;
                 veic.Status = "Em viagem";
                 if (hodometro > (veic.KmAcumulado ?? 0m))
@@ -338,6 +364,8 @@ public partial class NovaViagemViewModel : ObservableObject
                 await _supabaseClient.From<Viagem>().Update(_viagemEmEdicao);
                 await _db.SaveAsync(_viagemEmEdicao);
 
+                await SalvarFreteViagemAsync(_viagemEmEdicao);
+
                 await ExibirAlerta("Sucesso", "Viagem atualizada com sucesso!");
             }
 
@@ -350,6 +378,71 @@ public partial class NovaViagemViewModel : ObservableObject
         finally
         {
             EstaSalvando = false;
+        }
+    }
+
+    private async Task SalvarFreteViagemAsync(Viagem viagem)
+    {
+        if (!EhIdaComCarga || string.IsNullOrWhiteSpace(ValorFreteTexto))
+            return;
+
+        var limpo = ValorFreteTexto.Trim().Replace("R$", "").Replace(".", "").Replace(",", ".").Trim();
+        if (!decimal.TryParse(limpo, NumberStyles.Any, CultureInfo.InvariantCulture, out var valorFrete) || valorFrete <= 0)
+            return;
+
+        var categorias = await _db.GetAllAsync<Categoria>();
+        var catEntrada = categorias.FirstOrDefault(c =>
+            string.Equals(c.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
+
+        if (catEntrada == null) return;
+
+        var formas = await _db.GetAllAsync<FormaPagamento>();
+        var formaPadrao = formas.FirstOrDefault();
+        if (formaPadrao == null) return;
+
+        var pago = StatusFreteIndex == 0;
+        var cod = viagem.NumeroViagem.HasValue && viagem.NumeroViagem.Value > 0 ? $"VG-{viagem.NumeroViagem.Value}" : "VG";
+        var desc = $"Frete {cod} • {RotaSelecionada?.Descricao ?? "Viagem"}";
+
+        if (_freteEmEdicao == null)
+        {
+            string? usuarioId = null;
+            var emailLogado = _supabaseClient.Auth.CurrentUser?.Email;
+            if (!string.IsNullOrWhiteSpace(emailLogado))
+            {
+                var usuarios = await _db.GetAllAsync<Usuario>();
+                usuarioId = usuarios.FirstOrDefault(u =>
+                    string.Equals(u.Email, emailLogado, StringComparison.OrdinalIgnoreCase))?.Id;
+            }
+
+            var movFrete = new Movimentacao
+            {
+                Id = Guid.NewGuid().ToString(),
+                CategoriaId = catEntrada.Id,
+                FormaPagamentoId = formaPadrao.Id,
+                UsuarioLancamentoId = usuarioId,
+                ViagemId = viagem.Id,
+                Descricao = desc,
+                Valor = valorFrete,
+                Status = pago ? "PAGO" : "PENDENTE",
+                DataVencimento = DateTime.Today,
+                DataPagamento = pago ? DateTime.Today : null,
+                CriadoEm = DateTime.UtcNow,
+                Sincronizado = true,
+                PrecisaAtualizar = false
+            };
+
+            var resp = await _supabaseClient.From<Movimentacao>().Insert(movFrete);
+            await _db.SaveAsync(resp.Models.FirstOrDefault() ?? movFrete);
+        }
+        else
+        {
+            _freteEmEdicao.Valor = valorFrete;
+            _freteEmEdicao.Status = pago ? "PAGO" : "PENDENTE";
+            _freteEmEdicao.DataPagamento = pago ? (_freteEmEdicao.DataPagamento ?? DateTime.Today) : null;
+
+            await _supabaseClient.From<Movimentacao>().Update(_freteEmEdicao);
+            await _db.SaveAsync(_freteEmEdicao);
         }
     }
 

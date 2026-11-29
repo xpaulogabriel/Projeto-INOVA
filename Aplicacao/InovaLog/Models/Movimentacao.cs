@@ -71,5 +71,9 @@ namespace InovaLog.Models
         [SQLite.Column("criado_em")]
         [Postgrest.Attributes.Column("criado_em")]
         public DateTime? CriadoEm { get; set; }
+
+        [SQLite.Column("ativo")]
+        [Postgrest.Attributes.Column("ativo")]
+        public bool? Ativo { get; set; } = true;
     }
 }

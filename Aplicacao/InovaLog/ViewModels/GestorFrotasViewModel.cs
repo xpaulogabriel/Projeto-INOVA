@@ -142,7 +142,8 @@ public partial class GestorFrotasViewModel : ObservableObject
         Carregando = true;
         try
         {
-            if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet)
+            if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
+                _supabaseClient.Auth.CurrentSession != null)
             {
                 var respVeiculos = await _supabaseClient.From<Veiculo>().Get();
                 var respRotas = await _supabaseClient.From<Rota>().Get();
@@ -151,12 +152,12 @@ public partial class GestorFrotasViewModel : ObservableObject
                 var respMotoristas = await _supabaseClient.From<Motorista>().Get();
                 var respUsuarios = await _supabaseClient.From<Usuario>().Get();
 
-                await _db.ReplaceAllSyncedAsync(respVeiculos.Models);
-                await _db.ReplaceAllSyncedAsync(respRotas.Models);
+                if (respVeiculos.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respVeiculos.Models);
+                if (respRotas.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respRotas.Models);
                 await _db.ReplaceAllSyncedAsync(respPlanos.Models);
                 await _db.ReplaceAllSyncedAsync(respHistoricos.Models);
-                await _db.ReplaceAllSyncedAsync(respMotoristas.Models);
-                await _db.ReplaceAllSyncedAsync(respUsuarios.Models);
+                if (respMotoristas.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respMotoristas.Models);
+                if (respUsuarios.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respUsuarios.Models);
             }
 
             var veiculos = await _db.GetAllAsync<Veiculo>();
@@ -389,7 +390,7 @@ public partial class GestorFrotasViewModel : ObservableObject
 
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
         {
-            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir veículos.");
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para inativar veículos.");
             return;
         }
 
@@ -397,26 +398,27 @@ public partial class GestorFrotasViewModel : ObservableObject
         if (pagina == null) return;
 
         bool confirmar = await pagina.DisplayAlertAsync(
-            "Confirmar Exclusão",
-            $"Deseja excluir o veículo {item.Placa} ({item.MarcaModelo})?",
-            "Excluir",
+            "Confirmar Inativação",
+            $"Deseja inativar o veículo {item.Placa} ({item.MarcaModelo})? O histórico de viagens e manutenções será preservado.",
+            "Inativar",
             "Cancelar");
 
         if (!confirmar) return;
 
         try
         {
-            await _supabaseClient.From<Veiculo>().Delete(item.ModelOriginal);
-            await _db.DeleteAsync(item.ModelOriginal);
+            item.ModelOriginal.Ativo = false;
+            item.ModelOriginal.Status = "Inativo";
+
+            await _supabaseClient.From<Veiculo>().Update(item.ModelOriginal);
+            await _db.SaveAsync(item.ModelOriginal);
 
             _todosVeiculos.Remove(item);
             Veiculos.Remove(item);
         }
         catch (Exception ex)
         {
-            await ExibirAlerta(
-                "Não foi possível excluir",
-                $"Se este veículo já possui viagens ou manutenções vinculadas, ele não pode ser apagado. Detalhe: {ex.Message}");
+            await ExibirAlerta("Erro", $"Não foi possível inativar o veículo: {ex.Message}");
         }
     }
 

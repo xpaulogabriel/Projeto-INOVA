@@ -49,6 +49,7 @@ public class DespesaViagemItem
     public Movimentacao ModelOriginal { get; init; } = null!;
     public Color CorFundoStatus { get; init; } = Color.FromArgb("#DCFCE7");
     public Color CorTextoStatus { get; init; } = Color.FromArgb("#15803D");
+    public Color CorValor { get; init; } = Color.FromArgb("#EF4444");
 }
 
 public class GrupoDespesaViagemItem
@@ -125,7 +126,9 @@ public partial class MotoristasViewModel : ObservableObject
             var rotas = (await _db.GetAllAsync<Rota>()).ToDictionary(r => r.Id, r => r);
             var motoristas = (await _db.GetAllAsync<Motorista>()).ToDictionary(m => m.Id, m => m);
             var usuarios = (await _db.GetAllAsync<Usuario>()).ToDictionary(u => u.Id, u => u);
-            var movimentacoes = await _db.GetAllAsync<Movimentacao>();
+            var movimentacoes = (await _db.GetAllAsync<Movimentacao>())
+                .Where(m => m.Ativo ?? true)
+                .ToList();
             var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
 
             // Se o usuário logado for um Motorista (não admin), filtra apenas as viagens dele
@@ -491,8 +494,9 @@ public partial class MotoristasViewModel : ObservableObject
 
         try
         {
-            await _supabaseClient.From<Movimentacao>().Delete(item.ModelOriginal);
-            await _db.DeleteAsync(item.ModelOriginal);
+            item.ModelOriginal.Ativo = false;
+            await _supabaseClient.From<Movimentacao>().Update(item.ModelOriginal);
+            await _db.SaveAsync(item.ModelOriginal);
 
             _todasDespesas.Remove(item);
             AtualizarDespesasPaginadas();

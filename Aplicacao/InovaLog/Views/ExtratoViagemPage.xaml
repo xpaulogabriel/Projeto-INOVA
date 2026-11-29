@@ -42,13 +42,27 @@
                     <VerticalStackLayout Spacing="12">
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="TOTAL DE DESPESAS" TextColor="#64748B" />
-                                <Label FontFamily="PoppinsBold" FontSize="20" Text="{Binding TotalGastoTexto}" TextColor="#EF4444" />
+                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="LUCRO LÍQUIDO" TextColor="#64748B" />
+                                <Label FontFamily="PoppinsBold" FontSize="22" Text="{Binding LucroLiquidoTexto}" TextColor="{Binding CorLucro}" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="1" HorizontalOptions="End" Spacing="2">
                                 <Label FontFamily="PoppinsRegular" FontSize="11" HorizontalTextAlignment="End" Text="CUSTO POR KM" TextColor="#64748B" />
-                                <Label FontFamily="PoppinsBold" FontSize="16" HorizontalTextAlignment="End" Text="{Binding CustoPorKmTexto}" TextColor="#1D61D2" />
+                                <Label FontFamily="PoppinsBold" FontSize="15" HorizontalTextAlignment="End" Text="{Binding CustoPorKmTexto}" TextColor="#1D61D2" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <BoxView HeightRequest="1" Color="#E2E8F0" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="Receita (Frete)" TextColor="#64748B" />
+                                <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="{Binding TotalReceitaTexto}" TextColor="#10B981" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="Total Despesas" TextColor="#64748B" />
+                                <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="{Binding TotalGastoTexto}" TextColor="#EF4444" />
                             </VerticalStackLayout>
                         </Grid>
 
@@ -56,18 +70,18 @@
 
                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="Pago" TextColor="#64748B" />
-                                <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding TotalPagoTexto}" TextColor="#15803D" />
+                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="Desp. Pagas" TextColor="#64748B" />
+                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="{Binding TotalPagoTexto}" TextColor="#15803D" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="Pendente" TextColor="#64748B" />
-                                <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding TotalPendenteTexto}" TextColor="#B45309" />
+                                <Label FontFamily="PoppinsRegular" FontSize="11" Text="Desp. Pend." TextColor="#64748B" />
+                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="{Binding TotalPendenteTexto}" TextColor="#B45309" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="2" Spacing="2">
                                 <Label FontFamily="PoppinsRegular" FontSize="11" Text="Consumo" TextColor="#64748B" />
-                                <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding ConsumoMedioTexto}" TextColor="#0F172A" />
+                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="{Binding ConsumoMedioTexto}" TextColor="#0F172A" />
                             </VerticalStackLayout>
                         </Grid>
                     </VerticalStackLayout>
@@ -94,7 +108,7 @@
                                             <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding Subtitulo}" TextColor="#64748B" />
                                         </VerticalStackLayout>
                                         <VerticalStackLayout Grid.Column="1" HorizontalOptions="End" Spacing="4" VerticalOptions="Center">
-                                            <Label FontFamily="PoppinsBold" FontSize="14" HorizontalTextAlignment="End" Text="{Binding ValorTexto}" TextColor="#EF4444" />
+                                            <Label FontFamily="PoppinsBold" FontSize="14" HorizontalTextAlignment="End" Text="{Binding ValorTexto}" TextColor="{Binding CorValor}" />
                                             <Border Padding="8,2" BackgroundColor="{Binding CorFundoStatus}" HorizontalOptions="End" StrokeShape="RoundRectangle 6" StrokeThickness="0">
                                                 <Label FontFamily="PoppinsBold" FontSize="10" Text="{Binding StatusTexto}" TextColor="{Binding CorTextoStatus}" />
                                             </Border>
