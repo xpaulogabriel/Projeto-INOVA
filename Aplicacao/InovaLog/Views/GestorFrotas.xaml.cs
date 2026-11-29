@@ -166,4 +166,16 @@ public partial class GestorFrotasPage : ContentPage
         if ((sender as BindableObject)?.BindingContext is PlanoManutencaoItem plano)
             _viewModel.RegistrarExecucaoPlanoCommand.Execute(plano);
     }
+
+    private void OnReativarVeiculoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is VeiculoItem item)
+            _viewModel.ReativarVeiculoCommand.Execute(item);
+    }
+
+    private void OnExcluirDefinitivoVeiculoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is VeiculoItem item)
+            _viewModel.ExcluirDefinitivoVeiculoCommand.Execute(item);
+    }
 }

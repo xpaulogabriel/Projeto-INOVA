@@ -22,6 +22,8 @@ public partial class VeiculoItem : ObservableObject
 
     public bool TemMotorista => !string.IsNullOrWhiteSpace(MotoristaNome);
     public bool TemAlertaCnh => !string.IsNullOrWhiteSpace(AlertaCnh);
+    public bool EhInativo => !(ModelOriginal?.Ativo ?? true);
+    public bool EhAtivo => !EhInativo;
 
     [ObservableProperty] private string status = "Disponível";
 
@@ -29,6 +31,7 @@ public partial class VeiculoItem : ObservableObject
     {
         var s when s.Contains("viagem") || s.Contains("rota") => Color.FromArgb("#FFF7ED"),
         var s when s.Contains("manut") => Color.FromArgb("#FEE2E2"),
+        var s when s.Contains("inativo") => Color.FromArgb("#F1F5F9"),
         _ => Color.FromArgb("#F0FDF4")
     };
 
@@ -36,6 +39,7 @@ public partial class VeiculoItem : ObservableObject
     {
         var s when s.Contains("viagem") || s.Contains("rota") => Color.FromArgb("#F59E0B"),
         var s when s.Contains("manut") => Color.FromArgb("#DC2626"),
+        var s when s.Contains("inativo") => Color.FromArgb("#64748B"),
         _ => Color.FromArgb("#15803D")
     };
 
@@ -119,7 +123,7 @@ public partial class GestorFrotasViewModel : ObservableObject
     public ObservableCollection<PlanoManutencaoItem> Planos { get; } = new();
     public ObservableCollection<HistoricoManutencaoItem> Historicos { get; } = new();
 
-    public List<string> OpcoesFiltroStatus { get; } = new() { "Todos", "Disponível", "Em viagem", "Manutenção" };
+    public List<string> OpcoesFiltroStatus { get; } = new() { "Todos", "Disponível", "Em viagem", "Manutenção", "Inativos" };
 
     [ObservableProperty] private string buscaVeiculo = string.Empty;
     [ObservableProperty] private string filtroStatusVeiculo = "Todos";
@@ -171,7 +175,7 @@ public partial class GestorFrotasViewModel : ObservableObject
 
             // 1. VEÍCULOS
             _todosVeiculos = new List<VeiculoItem>();
-            foreach (var v in veiculos.Where(x => x.Ativo ?? true).OrderBy(x => x.Placa))
+            foreach (var v in veiculos.OrderBy(x => x.Placa))
             {
                 var nomeMotorista = string.Empty;
                 var alertaCnh = string.Empty;
@@ -321,9 +325,12 @@ public partial class GestorFrotasViewModel : ObservableObject
     {
         var termo = (BuscaVeiculo ?? string.Empty).Trim();
         var statusFiltro = FiltroStatusVeiculo ?? "Todos";
+        var vendoInativos = string.Equals(statusFiltro, "Inativos", StringComparison.OrdinalIgnoreCase);
 
         var filtrados = _todosVeiculos.Where(v =>
-            (statusFiltro == "Todos" || string.Equals(v.Status, statusFiltro, StringComparison.OrdinalIgnoreCase)) &&
+            (vendoInativos
+                ? v.EhInativo
+                : v.EhAtivo && (statusFiltro == "Todos" || string.Equals(v.Status, statusFiltro, StringComparison.OrdinalIgnoreCase))) &&
             (string.IsNullOrEmpty(termo) ||
              v.Placa.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
              v.MarcaModelo.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
@@ -617,5 +624,63 @@ public partial class GestorFrotasViewModel : ObservableObject
         if (item == null) return;
         await Shell.Current.GoToAsync(
             $"{nameof(ManutencaoPlanoKmPage)}?TipoCadastro=servico&Modo=criar&VeiculoId={item.ModelOriginal.VeiculoId}&PlanoId={item.Id}");
+    }
+
+    [RelayCommand]
+    private async Task ReativarVeiculoAsync(VeiculoItem? item)
+    {
+        if (item == null) return;
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para reativar veículos.");
+            return;
+        }
+
+        try
+        {
+            item.ModelOriginal.Ativo = true;
+            item.ModelOriginal.Status = "Disponível";
+
+            await _supabaseClient.From<Veiculo>().Update(item.ModelOriginal);
+            await _db.SaveAsync(item.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível reativar: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExcluirDefinitivoVeiculoAsync(VeiculoItem? item)
+    {
+        if (item == null) return;
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir definitivamente.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Exclusão Permanente",
+            $"ATENÇÃO: Deseja apagar DEFINITIVAMENTE o veículo {item.Placa}? Esta ação não pode ser desfeita.",
+            "Apagar de vez",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            await _supabaseClient.From<Veiculo>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Bloqueado pelo histórico", $"Este veículo ainda possui viagens ou manutenções vinculadas no banco e não pode ser apagado fisicamente. Detalhe: {ex.Message}");
+        }
     }
 }

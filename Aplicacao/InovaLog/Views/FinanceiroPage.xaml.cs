@@ -75,4 +75,16 @@ public partial class FinanceiroPage : ContentPage
         if ((sender as BindableObject)?.BindingContext is MovimentacaoItem item)
             _viewModel.ExcluirTransacaoCommand.Execute(item);
     }
+
+    private void OnReativarTransacaoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MovimentacaoItem item)
+            _viewModel.ReativarTransacaoCommand.Execute(item);
+    }
+
+    private void OnExcluirDefinitivoTransacaoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MovimentacaoItem item)
+            _viewModel.ExcluirDefinitivoTransacaoCommand.Execute(item);
+    }
 }

@@ -130,11 +130,17 @@
                                                 <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="{Binding AlertaCnh}" TextColor="#DC2626" />
                                             </Border>
 
-                                            <!--  BOTÕES DE AÇÃO  -->
-                                            <HorizontalStackLayout Spacing="8">
+                                            <!-- BOTÕES PARA VEÍCULO ATIVO -->
+                                            <HorizontalStackLayout IsVisible="{Binding EhAtivo}" Spacing="8">
                                                 <Button Padding="12,0" BackgroundColor="#F1F5F9" Clicked="OnInspecionarVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Inspecionar" TextColor="#334155" />
                                                 <Button Padding="12,0" BackgroundColor="#E0F2FE" Clicked="OnEditarVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Editar" TextColor="#2C63B1" />
-                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Excluir" TextColor="#DC2626" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Inativar" TextColor="#DC2626" />
+                                            </HorizontalStackLayout>
+
+                                            <!-- BOTÕES PARA VEÍCULO INATIVO -->
+                                            <HorizontalStackLayout IsVisible="{Binding EhInativo}" Spacing="8">
+                                                <Button Padding="12,0" BackgroundColor="#DCFCE7" Clicked="OnReativarVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Reativar" TextColor="#15803D" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirDefinitivoVeiculoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Excluir Definitivo" TextColor="#DC2626" />
                                             </HorizontalStackLayout>
                                         </VerticalStackLayout>
                                     </Border>

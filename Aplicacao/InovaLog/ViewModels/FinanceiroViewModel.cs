@@ -22,6 +22,9 @@ public class MovimentacaoItem
     public string ValorTexto { get; init; } = string.Empty;
     public string StatusTexto { get; init; } = string.Empty;
 
+    public bool EhInativo => !(ModelOriginal?.Ativo ?? true);
+    public bool EhAtivo => !EhInativo;
+
     public bool EhEntrada { get; init; }
     public bool EhPendente { get; init; }
     public bool TemOrigem => !string.IsNullOrWhiteSpace(OrigemBadge);
@@ -52,7 +55,7 @@ public partial class FinanceiroViewModel : ObservableObject
     private int _exibidas = TamanhoPagina;
 
     public ObservableCollection<MovimentacaoItem> Transacoes { get; } = new();
-    public List<string> OpcoesFiltroTipo { get; } = new() { "Todas", "Receitas", "Despesas", "Pendentes" };
+    public List<string> OpcoesFiltroTipo { get; } = new() { "Todas", "Receitas", "Despesas", "Pendentes", "Inativos" };
 
     [ObservableProperty] private DateTime mesReferencia = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     [ObservableProperty] private bool mostrarTodosMeses;
@@ -107,12 +110,7 @@ public partial class FinanceiroViewModel : ObservableObject
                 await _db.ReplaceAllSyncedAsync(respViagens.Models);
             }
 
-            _todasMovimentacoes = (await _db.GetAllAsync<Movimentacao>())
-                .Where(m => m.Ativo ?? true)
-                .ToList();
-            _mapaCategorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
-            _mapaViagens = (await _db.GetAllAsync<Viagem>()).ToDictionary(v => v.Id, v => v);
-
+            _todasMovimentacoes = await _db.GetAllAsync<Movimentacao>();
             RecalcularResumo();
         }
         catch (Exception ex)
@@ -270,6 +268,27 @@ public partial class FinanceiroViewModel : ObservableObject
                 if (pago) outrasDespesasPagas += m.Valor;
             }
 
+            var ativo = m.Ativo ?? true;
+
+            if (ativo)
+            {
+                if (ehEntrada)
+                {
+                    receitasTotal += m.Valor;
+                    if (pago) receitasPagas += m.Valor;
+                }
+                else if (ehCombustivel)
+                {
+                    combustivelTotal += m.Valor;
+                    if (pago) combustivelPago += m.Valor;
+                }
+                else
+                {
+                    outrasDespesasTotal += m.Valor;
+                    if (pago) outrasDespesasPagas += m.Valor;
+                }
+            }
+
             string origem = string.Empty;
             if (!string.IsNullOrWhiteSpace(m.ViagemId) && _mapaViagens.TryGetValue(m.ViagemId, out var vg))
                 origem = vg.NumeroViagem.HasValue && vg.NumeroViagem.Value > 0 ? $"VG-{vg.NumeroViagem.Value}" : "Viagem";
@@ -298,7 +317,7 @@ public partial class FinanceiroViewModel : ObservableObject
                 ValorTexto = $"{sinal} {m.Valor.ToString("C2", Pt)}",
                 StatusTexto = pago ? "PAGO" : "PENDENTE",
                 EhEntrada = ehEntrada,
-                EhPendente = !pago,
+                EhPendente = ativo && !pago,
                 CorValor = corValor,
                 CorFundoIcone = corFundoIcone,
                 IconeSource = icone,
@@ -330,12 +349,16 @@ public partial class FinanceiroViewModel : ObservableObject
     {
         var termo = (BuscaTransacao ?? string.Empty).Trim();
         var filtro = FiltroTipoSelecionado ?? "Todas";
+        var vendoInativos = string.Equals(filtro, "Inativos", StringComparison.OrdinalIgnoreCase);
 
         var filtradas = _transacoesFiltradas.Where(t =>
-            (filtro == "Todas" ||
-             (filtro == "Receitas" && t.EhEntrada) ||
-             (filtro == "Despesas" && !t.EhEntrada) ||
-             (filtro == "Pendentes" && t.EhPendente)) &&
+            (vendoInativos
+                ? t.EhInativo
+                : t.EhAtivo &&
+                  (filtro == "Todas" ||
+                   (filtro == "Receitas" && t.EhEntrada) ||
+                   (filtro == "Despesas" && !t.EhEntrada) ||
+                   (filtro == "Pendentes" && t.EhPendente))) &&
             (string.IsNullOrEmpty(termo) ||
              t.Descricao.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
              t.Subtitulo.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
@@ -557,6 +580,62 @@ public partial class FinanceiroViewModel : ObservableObject
         {
             AtualizarTextoPeriodo();
             RecalcularResumo();
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReativarTransacaoAsync(MovimentacaoItem? item)
+    {
+        if (item == null) return;
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para reativar lançamentos.");
+            return;
+        }
+
+        try
+        {
+            item.ModelOriginal.Ativo = true;
+            await _supabaseClient.From<Movimentacao>().Update(item.ModelOriginal);
+            await _db.SaveAsync(item.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível reativar: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExcluirDefinitivoTransacaoAsync(MovimentacaoItem? item)
+    {
+        if (item == null) return;
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir definitivamente.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Exclusão Permanente",
+            $"ATENÇÃO: Deseja apagar DEFINITIVAMENTE \"{item.Descricao}\" ({item.ValorTexto})? Esta ação não pode ser desfeita.",
+            "Apagar de vez",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            await _supabaseClient.From<Movimentacao>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível excluir definitivamente: {ex.Message}");
         }
     }
 }
