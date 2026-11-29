@@ -380,9 +380,9 @@ public partial class FinanceiroViewModel : ObservableObject
             {
                 Labels = new[]
                 {
-                    receitas.ToString("C0", Pt),
-                    despesasGerais.ToString("C0", Pt),
-                    combustivel.ToString("C0", Pt)
+                    FormatarCompacto(receitas),
+                    FormatarCompacto(despesasGerais),
+                    FormatarCompacto(combustivel)
                 },
                 LabelsPaint = new SolidColorPaint(SKColor.Parse("#0F172A")),
                 TextSize = 12,
@@ -392,12 +392,12 @@ public partial class FinanceiroViewModel : ObservableObject
         };
 
         double maior = Math.Max(receitas, Math.Max(despesasGerais, combustivel));
-        double passo = maior <= 2000 ? 500 : maior <= 10000 ? 2000 : 5000;
-        double limiteY = Math.Max(passo * 2, Math.Ceiling(maior / passo) * passo);
+        double passo = CalcularPassoDinamico(maior);
+        double limiteY = maior <= 0 ? passo * 4 : Math.Ceiling(maior / passo) * passo;
 
         var separadores = new List<double>();
-        for (double v = 0; v <= limiteY; v += passo)
-            separadores.Add(v);
+        for (double v = 0; v <= limiteY + (passo * 0.001); v += passo)
+            separadores.Add(Math.Round(v, 2));
 
         YAxes = new Axis[]
         {
@@ -406,12 +406,48 @@ public partial class FinanceiroViewModel : ObservableObject
                 MinLimit = 0,
                 MaxLimit = limiteY,
                 CustomSeparators = separadores.ToArray(),
-                Labeler = valor => valor == 0 ? "0" : valor >= 1000 ? $"{valor / 1000:0.#}k" : $"{valor:0}",
-                TextSize = 13,
+                Labeler = FormatarEixoY,
+                TextSize = 12,
                 LabelsPaint = new SolidColorPaint(SKColor.Parse("#64748B")),
                 SeparatorsPaint = new SolidColorPaint(SKColor.Parse("#E2E8F0")) { StrokeThickness = 1 }
             }
         };
+    }
+
+    private static double CalcularPassoDinamico(double maiorValor)
+    {
+        if (maiorValor <= 0) return 1000;
+
+        double bruto = maiorValor / 4.0;
+        double magnitude = Math.Pow(10, Math.Floor(Math.Log10(bruto)));
+        double normalizado = bruto / magnitude;
+
+        double multiplicador = normalizado switch
+        {
+            <= 1 => 1,
+            <= 2 => 2,
+            <= 2.5 => 2.5,
+            <= 5 => 5,
+            _ => 10
+        };
+
+        return multiplicador * magnitude;
+    }
+
+    private static string FormatarEixoY(double valor)
+    {
+        if (valor <= 0) return "0";
+        if (valor >= 1_000_000_000) return $"{valor / 1_000_000_000:0.#}B";
+        if (valor >= 1_000_000) return $"{valor / 1_000_000:0.#}M";
+        if (valor >= 1_000) return $"{valor / 1_000:0.#}k";
+        return $"{valor:0}";
+    }
+
+    private static string FormatarCompacto(double valor)
+    {
+        if (valor >= 1_000_000_000) return $"R$ {valor / 1_000_000_000:0.#}B";
+        if (valor >= 1_000_000) return $"R$ {valor / 1_000_000:0.#}M";
+        return valor.ToString("C0", Pt);
     }
 
     private static StackedColumnSeries<double?> CriarBarra(string nome, double?[] valores, string cor) =>
