@@ -1,150 +1,435 @@
-﻿
+﻿using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using InovaLog.Models;
+using InovaLog.Services;
+using InovaLog.Views;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
+using Microsoft.Maui.Graphics;
 using SkiaSharp;
 
 namespace InovaLog.ViewModels;
 
-public class FinanceiroViewModel
+public class MovimentacaoItem
 {
-    // Dados temporários para visualizar o gráfico.
-    // Depois, substitua pelos valores reais do financeiro.
-    private readonly double _receitas = 18200;
-    private readonly double _despesas = 5750;
-    private readonly double _combustivel = 3120;
+    public string Id { get; init; } = string.Empty;
+    public string Descricao { get; init; } = string.Empty;
+    public string Subtitulo { get; init; } = string.Empty;
+    public string OrigemBadge { get; init; } = string.Empty;
+    public string ValorTexto { get; init; } = string.Empty;
+    public string StatusTexto { get; init; } = string.Empty;
 
-    public ISeries[] Series { get; }
-    public Axis[] XAxes { get; }
-    public Axis[] YAxes { get; }
+    public bool EhEntrada { get; init; }
+    public bool EhPendente { get; init; }
+    public bool TemOrigem => !string.IsNullOrWhiteSpace(OrigemBadge);
+    public bool TemComprovante => !string.IsNullOrWhiteSpace(ModelOriginal?.ComprovanteUrl);
 
-    public FinanceiroViewModel()
+    public Color CorValor { get; init; } = Color.FromArgb("#EF4444");
+    public Color CorFundoIcone { get; init; } = Color.FromArgb("#FEE2E2");
+    public string IconeSource { get; init; } = "dollarsignsolidfull.png";
+
+    public Color CorFundoStatus { get; init; } = Color.FromArgb("#DCFCE7");
+    public Color CorTextoStatus { get; init; } = Color.FromArgb("#15803D");
+
+    public Movimentacao ModelOriginal { get; init; } = null!;
+}
+
+public partial class FinanceiroViewModel : ObservableObject
+{
+    private static readonly CultureInfo Pt = new("pt-BR");
+    private const int TamanhoPagina = 15;
+
+    private readonly DatabaseService _db;
+    private readonly Supabase.Client _supabaseClient;
+
+    private List<Movimentacao> _todasMovimentacoes = new();
+    private Dictionary<int, Categoria> _mapaCategorias = new();
+    private Dictionary<string, Viagem> _mapaViagens = new();
+    private List<MovimentacaoItem> _transacoesFiltradas = new();
+    private int _exibidas = TamanhoPagina;
+
+    public ObservableCollection<MovimentacaoItem> Transacoes { get; } = new();
+    public List<string> OpcoesFiltroTipo { get; } = new() { "Todas", "Receitas", "Despesas", "Pendentes" };
+
+    [ObservableProperty] private DateTime mesReferencia = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    [ObservableProperty] private bool mostrarTodosMeses;
+    [ObservableProperty] private string periodoTexto = string.Empty;
+
+    [ObservableProperty] private string saldoRealizadoTexto = "R$ 0,00";
+    [ObservableProperty] private string saldoPrevistoTexto = "Previsto (c/ pendentes): R$ 0,00";
+    [ObservableProperty] private Color corSaldo = Color.FromArgb("#0F172A");
+
+    [ObservableProperty] private string totalReceitasTexto = "R$ 0,00";
+    [ObservableProperty] private string totalDespesasGeraisTexto = "R$ 0,00";
+    [ObservableProperty] private string totalCombustivelTexto = "R$ 0,00";
+
+    [ObservableProperty] private string buscaTransacao = string.Empty;
+    [ObservableProperty] private string filtroTipoSelecionado = "Todas";
+    [ObservableProperty] private bool temMaisTransacoes;
+    [ObservableProperty] private bool carregando;
+
+    [ObservableProperty] private ISeries[] series = Array.Empty<ISeries>();
+    [ObservableProperty] private Axis[] xAxes = Array.Empty<Axis>();
+    [ObservableProperty] private Axis[] yAxes = Array.Empty<Axis>();
+
+    public FinanceiroViewModel(DatabaseService db, Supabase.Client supabaseClient)
     {
-        Series = CriarSeries();
-        XAxes = CriarEixoHorizontal();
-        YAxes = CriarEixoVertical();
+        _db = db;
+        _supabaseClient = supabaseClient;
+        AtualizarTextoPeriodo();
+        AtualizarGrafico(0, 0, 0);
     }
 
-    // Cria as três barras, uma para cada categoria.
-    private ISeries[] CriarSeries()
+    partial void OnBuscaTransacaoChanged(string value) => AplicarFiltrosLista();
+    partial void OnFiltroTipoSelecionadoChanged(string value) => AplicarFiltrosLista();
+
+    public async Task CarregarDadosAsync()
     {
-        return new ISeries[]
+        Carregando = true;
+        try
         {
-            CriarBarra(
-                "Receitas",
-                new double?[] { _receitas, null, null },
-                "#10B981"),
-
-            CriarBarra(
-                "Despesas Gerais",
-                new double?[] { null, _despesas, null },
-                "#EF4444"),
-
-            CriarBarra(
-                "Combustível",
-                new double?[] { null, null, _combustivel },
-                "#F59E0B")
-        };
-    }
-
-    // Define a aparência de cada barra.
-    private StackedColumnSeries<double?> CriarBarra(
-        string nome,
-        double?[] valores,
-        string cor)
-    {
-        return new StackedColumnSeries<double?>
-        {
-            Name = nome,
-            Values = valores,
-            Fill = new SolidColorPaint(SKColor.Parse(cor)),
-            Stroke = null,
-            MaxBarWidth = 150,
-            Rx = 10,
-            Ry = 10
-        };
-    }
-
-    // Configura as categorias na parte inferior do gráfico.
-    private Axis[] CriarEixoHorizontal()
-    {
-        var culturaBrasileira =
-            System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
-
-        return new Axis[]
-        {
-        new Axis
-        {
-            Labels = new[]
+            if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
+                _supabaseClient.Auth.CurrentSession != null)
             {
-                _receitas.ToString("C0", culturaBrasileira),
-                _despesas.ToString("C0", culturaBrasileira),
-                _combustivel.ToString("C0", culturaBrasileira)
-            },
+                var respMovs = await _supabaseClient.From<Movimentacao>().Get();
+                var respCats = await _supabaseClient.From<Categoria>().Get();
+                var respViagens = await _supabaseClient.From<Viagem>().Get();
 
-            LabelsPaint = new SolidColorPaint(
-                SKColor.Parse("#0F172A")),
+                await _db.ReplaceAllSyncedAsync(respMovs.Models);
+                if (respCats.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respCats.Models);
+                await _db.ReplaceAllSyncedAsync(respViagens.Models);
+            }
 
-            TextSize = 13,
-            MinStep = 1,
-            ForceStepToMin = true
+            _todasMovimentacoes = await _db.GetAllAsync<Movimentacao>();
+            _mapaCategorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+            _mapaViagens = (await _db.GetAllAsync<Viagem>()).ToDictionary(v => v.Id, v => v);
+
+            RecalcularResumo();
         }
-        };
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível carregar o financeiro: {ex.Message}");
+        }
+        finally
+        {
+            Carregando = false;
+        }
     }
 
-
-    // Configura a escala vertical e as linhas de referência.
-    private Axis[] CriarEixoVertical()
+    [RelayCommand]
+    private void MesAnterior()
     {
-        double maiorValor = Math.Max(
-            _receitas,
-            Math.Max(_despesas, _combustivel));
+        MostrarTodosMeses = false;
+        MesReferencia = MesReferencia.AddMonths(-1);
+        AtualizarTextoPeriodo();
+        RecalcularResumo();
+    }
 
-        double limiteY = Math.Max(
-            5000,
-            Math.Ceiling(maiorValor / 5000) * 5000);
+    [RelayCommand]
+    private void ProximoMes()
+    {
+        MostrarTodosMeses = false;
+        MesReferencia = MesReferencia.AddMonths(1);
+        AtualizarTextoPeriodo();
+        RecalcularResumo();
+    }
 
-        double[] separadores = CriarSeparadores(limiteY);
+    [RelayCommand]
+    private void AlternarTodosMeses()
+    {
+        MostrarTodosMeses = !MostrarTodosMeses;
+        AtualizarTextoPeriodo();
+        RecalcularResumo();
+    }
 
-        return new Axis[]
+    private void AtualizarTextoPeriodo()
+    {
+        if (MostrarTodosMeses)
+        {
+            PeriodoTexto = "Todos os períodos";
+            return;
+        }
+
+        var texto = MesReferencia.ToString("MMMM yyyy", Pt);
+        PeriodoTexto = char.ToUpper(texto[0]) + texto[1..];
+    }
+
+    private void RecalcularResumo()
+    {
+        var doPeriodo = MostrarTodosMeses
+            ? _todasMovimentacoes
+            : _todasMovimentacoes.Where(m =>
+                m.DataVencimento.Year == MesReferencia.Year &&
+                m.DataVencimento.Month == MesReferencia.Month).ToList();
+
+        decimal receitasTotal = 0, receitasPagas = 0;
+        decimal combustivelTotal = 0, combustivelPago = 0;
+        decimal outrasDespesasTotal = 0, outrasDespesasPagas = 0;
+
+        var listaMontada = new List<MovimentacaoItem>();
+
+        foreach (var m in doPeriodo.OrderByDescending(x => x.DataVencimento).ThenByDescending(x => x.CriadoEm))
+        {
+            _mapaCategorias.TryGetValue(m.CategoriaId, out var cat);
+            var nomeCat = cat?.Nome ?? "Geral";
+            var ehEntrada = string.Equals(cat?.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase);
+            var ehCombustivel = !ehEntrada &&
+                (nomeCat.Contains("combust", StringComparison.OrdinalIgnoreCase) ||
+                 nomeCat.Contains("diesel", StringComparison.OrdinalIgnoreCase) ||
+                 (m.QuantidadeLitros ?? 0) > 0);
+            var pago = string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase);
+
+            if (ehEntrada)
+            {
+                receitasTotal += m.Valor;
+                if (pago) receitasPagas += m.Valor;
+            }
+            else if (ehCombustivel)
+            {
+                combustivelTotal += m.Valor;
+                if (pago) combustivelPago += m.Valor;
+            }
+            else
+            {
+                outrasDespesasTotal += m.Valor;
+                if (pago) outrasDespesasPagas += m.Valor;
+            }
+
+            string origem = string.Empty;
+            if (!string.IsNullOrWhiteSpace(m.ViagemId) && _mapaViagens.TryGetValue(m.ViagemId, out var vg))
+                origem = vg.NumeroViagem.HasValue && vg.NumeroViagem.Value > 0 ? $"VG-{vg.NumeroViagem.Value}" : "Viagem";
+            else if (!string.IsNullOrWhiteSpace(m.DividaId))
+                origem = m.NumeroParcela.HasValue ? $"Parcela {m.NumeroParcela.Value}" : "Financiamento";
+
+            var sinal = ehEntrada ? "+" : "-";
+            var corValor = ehEntrada
+                ? Color.FromArgb("#10B981")
+                : ehCombustivel ? Color.FromArgb("#F59E0B") : Color.FromArgb("#EF4444");
+
+            var corFundoIcone = ehEntrada
+                ? Color.FromArgb("#D1FAE5")
+                : ehCombustivel ? Color.FromArgb("#FEF3C7") : Color.FromArgb("#FEE2E2");
+
+            var icone = ehEntrada
+                ? "fileinvoicedollarsolidfull.png"
+                : ehCombustivel ? "gaspumpsolidfull.png" : "dollarsignsolidfull.png";
+
+            listaMontada.Add(new MovimentacaoItem
+            {
+                Id = m.Id,
+                Descricao = string.IsNullOrWhiteSpace(m.Descricao) ? nomeCat : m.Descricao,
+                Subtitulo = $"{nomeCat} • {m.DataVencimento:dd/MM/yyyy}",
+                OrigemBadge = origem,
+                ValorTexto = $"{sinal} {m.Valor.ToString("C2", Pt)}",
+                StatusTexto = pago ? "PAGO" : "PENDENTE",
+                EhEntrada = ehEntrada,
+                EhPendente = !pago,
+                CorValor = corValor,
+                CorFundoIcone = corFundoIcone,
+                IconeSource = icone,
+                CorFundoStatus = pago ? Color.FromArgb("#DCFCE7") : Color.FromArgb("#FFEDD5"),
+                CorTextoStatus = pago ? Color.FromArgb("#15803D") : Color.FromArgb("#EA580C"),
+                ModelOriginal = m
+            });
+        }
+
+        var saldoRealizado = receitasPagas - (outrasDespesasPagas + combustivelPago);
+        var saldoPrevisto = receitasTotal - (outrasDespesasTotal + combustivelTotal);
+
+        SaldoRealizadoTexto = saldoRealizado.ToString("C2", Pt);
+        SaldoPrevistoTexto = $"Previsto (c/ pendentes): {saldoPrevisto.ToString("C2", Pt)}";
+        CorSaldo = saldoRealizado < 0 ? Color.FromArgb("#DC2626") : Color.FromArgb("#0F172A");
+
+        TotalReceitasTexto = receitasTotal.ToString("C2", Pt);
+        TotalDespesasGeraisTexto = outrasDespesasTotal.ToString("C2", Pt);
+        TotalCombustivelTexto = combustivelTotal.ToString("C2", Pt);
+
+        AtualizarGrafico((double)receitasTotal, (double)outrasDespesasTotal, (double)combustivelTotal);
+
+        _transacoesFiltradas = listaMontada;
+        _exibidas = TamanhoPagina;
+        AplicarFiltrosLista();
+    }
+
+    private void AplicarFiltrosLista()
+    {
+        var termo = (BuscaTransacao ?? string.Empty).Trim();
+        var filtro = FiltroTipoSelecionado ?? "Todas";
+
+        var filtradas = _transacoesFiltradas.Where(t =>
+            (filtro == "Todas" ||
+             (filtro == "Receitas" && t.EhEntrada) ||
+             (filtro == "Despesas" && !t.EhEntrada) ||
+             (filtro == "Pendentes" && t.EhPendente)) &&
+            (string.IsNullOrEmpty(termo) ||
+             t.Descricao.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+             t.Subtitulo.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+             t.OrigemBadge.Contains(termo, StringComparison.OrdinalIgnoreCase))).ToList();
+
+        Transacoes.Clear();
+        foreach (var item in filtradas.Take(_exibidas))
+            Transacoes.Add(item);
+
+        TemMaisTransacoes = filtradas.Count > Transacoes.Count;
+    }
+
+    [RelayCommand]
+    private void CarregarMaisTransacoes()
+    {
+        _exibidas += TamanhoPagina;
+        AplicarFiltrosLista();
+    }
+
+    // ==============================================================
+    // AÇÕES DAS TRANSAÇÕES
+    // ==============================================================
+
+    [RelayCommand]
+    private async Task DarBaixaAsync(MovimentacaoItem? item)
+    {
+        if (item == null || !item.EhPendente) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para dar baixa no lançamento.");
+            return;
+        }
+
+        try
+        {
+            item.ModelOriginal.Status = "PAGO";
+            item.ModelOriginal.DataPagamento = DateTime.Today;
+
+            await _supabaseClient.From<Movimentacao>().Update(item.ModelOriginal);
+            await _db.SaveAsync(item.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível dar baixa: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task InspecionarTransacaoAsync(MovimentacaoItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovaDespesaPag)}?MovimentacaoId={item.Id}&Modo=inspecionar");
+    }
+
+    [RelayCommand]
+    private async Task EditarTransacaoAsync(MovimentacaoItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovaDespesaPag)}?MovimentacaoId={item.Id}&Modo=editar");
+    }
+
+    [RelayCommand]
+    private async Task ExcluirTransacaoAsync(MovimentacaoItem? item)
+    {
+        if (item == null) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir lançamentos.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Confirmar Exclusão",
+            $"Deseja excluir \"{item.Descricao}\" ({item.ValorTexto})?",
+            "Excluir",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            await _supabaseClient.From<Movimentacao>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível excluir: {ex.Message}");
+        }
+    }
+
+    // ==============================================================
+    // GRÁFICO LIVECHARTSCORE DINÂMICO
+    // ==============================================================
+
+    private void AtualizarGrafico(double receitas, double despesasGerais, double combustivel)
+    {
+        Series = new ISeries[]
+        {
+            CriarBarra("Receitas", new double?[] { receitas, null, null }, "#10B981"),
+            CriarBarra("Despesas Gerais", new double?[] { null, despesasGerais, null }, "#EF4444"),
+            CriarBarra("Combustível", new double?[] { null, null, combustivel }, "#F59E0B")
+        };
+
+        XAxes = new Axis[]
+        {
+            new Axis
+            {
+                Labels = new[]
+                {
+                    receitas.ToString("C0", Pt),
+                    despesasGerais.ToString("C0", Pt),
+                    combustivel.ToString("C0", Pt)
+                },
+                LabelsPaint = new SolidColorPaint(SKColor.Parse("#0F172A")),
+                TextSize = 12,
+                MinStep = 1,
+                ForceStepToMin = true
+            }
+        };
+
+        double maior = Math.Max(receitas, Math.Max(despesasGerais, combustivel));
+        double passo = maior <= 2000 ? 500 : maior <= 10000 ? 2000 : 5000;
+        double limiteY = Math.Max(passo * 2, Math.Ceiling(maior / passo) * passo);
+
+        var separadores = new List<double>();
+        for (double v = 0; v <= limiteY; v += passo)
+            separadores.Add(v);
+
+        YAxes = new Axis[]
         {
             new Axis
             {
                 MinLimit = 0,
                 MaxLimit = limiteY,
-                CustomSeparators = separadores,
-
-                Labeler = valor =>
-                    valor == 0
-                        ? "0"
-                        : $"{valor / 1000:0}k",
-
-                TextSize = 15,
-
-                LabelsPaint = new SolidColorPaint(
-                    SKColor.Parse("#64748B")),
-
-                SeparatorsPaint = new SolidColorPaint(
-                    SKColor.Parse("#E2E8F0"))
-                {
-                    StrokeThickness = 1
-                }
+                CustomSeparators = separadores.ToArray(),
+                Labeler = valor => valor == 0 ? "0" : valor >= 1000 ? $"{valor / 1000:0.#}k" : $"{valor:0}",
+                TextSize = 13,
+                LabelsPaint = new SolidColorPaint(SKColor.Parse("#64748B")),
+                SeparatorsPaint = new SolidColorPaint(SKColor.Parse("#E2E8F0")) { StrokeThickness = 1 }
             }
         };
     }
 
-    // Gera as marcações do eixo de R$ 5.000 em R$ 5.000.
-    private double[] CriarSeparadores(double limiteY)
-    {
-        int quantidade = (int)(limiteY / 5000) + 1;
-
-        double[] separadores = new double[quantidade];
-
-        for (int i = 0; i < quantidade; i++)
+    private static StackedColumnSeries<double?> CriarBarra(string nome, double?[] valores, string cor) =>
+        new()
         {
-            separadores[i] = i * 5000;
-        }
+            Name = nome,
+            Values = valores,
+            Fill = new SolidColorPaint(SKColor.Parse(cor)),
+            Stroke = null,
+            MaxBarWidth = 120,
+            Rx = 10,
+            Ry = 10
+        };
 
-        return separadores;
+    private static async Task ExibirAlerta(string titulo, string mensagem)
+    {
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina != null)
+            await pagina.DisplayAlertAsync(titulo, mensagem, "OK");
     }
 }

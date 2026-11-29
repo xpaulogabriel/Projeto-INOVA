@@ -4,24 +4,20 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-    Title="NovaDespesaPag"
+    xmlns:vm="clr-namespace:InovaLog.ViewModels"
+    Title="{Binding TituloPagina}"
+    x:DataType="vm:NovaMovimentacaoViewModel"
     BackgroundColor="#F8F8F8"
-    NavigationPage.HasNavigationBar="False">
+    Shell.NavBarIsVisible="False">
 
     <ContentPage.Behaviors>
         <toolkit:StatusBarBehavior StatusBarColor="#2C63B1" StatusBarStyle="LightContent" />
     </ContentPage.Behaviors>
 
-    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
+    <Grid RowDefinitions="Auto,*,1,Auto" RowSpacing="0">
 
         <!--  CABEÇALHO  -->
-        <Grid
-            Grid.Row="0"
-            Padding="20,8,15,8"
-            ColumnDefinitions="*"
-            
-            HeightRequest="85">
-
+        <Grid Grid.Row="0" Padding="20,8,15,8" HeightRequest="85">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="1,0" EndPoint="1,1">
                     <GradientStop Offset="0.0" Color="#2C63B1" />
@@ -29,355 +25,148 @@
                 </LinearGradientBrush>
             </Grid.Background>
 
-            <Label
-                Grid.Column="1"
-                FontFamily="PoppinsSemiBold"
-                FontSize="22"
-                HorizontalOptions="Start"
-                Text="Nova Despesa"
-                TextColor="White"
-                VerticalOptions="Center" />
-
+            <Label FontFamily="PoppinsSemiBold" FontSize="22" Text="{Binding TituloPagina}" TextColor="White" VerticalOptions="Center" />
         </Grid>
 
         <!--  FORMULÁRIO  -->
         <ScrollView Grid.Row="1">
-            <VerticalStackLayout Padding="20,20,20,25" Spacing="0">
+            <VerticalStackLayout Padding="20,20,20,25" IsEnabled="{Binding PodeEditar}" Spacing="0">
 
-                <!--  TIPO DE DESPESA  -->
+                <!--  TIPO DE LANÇAMENTO  -->
                 <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        VerticalOptions="Center"
-                        WidthRequest="11" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Tipo de Despesa"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Tipo de Lançamento" TextColor="#0F172A" />
                 </HorizontalStackLayout>
+                <Border Margin="0,5,0,18" Padding="10,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Picker FontFamily="PoppinsSemiBold" FontSize="14" SelectedIndex="{Binding TipoLancamentoIndex}" TextColor="#334155">
+                        <Picker.Items>
+                            <x:String>Despesa (Saída)</x:String>
+                            <x:String>Receita / Frete (Entrada)</x:String>
+                        </Picker.Items>
+                    </Picker>
+                </Border>
 
-                <Border
-                    Margin="0,5,0,25"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#CCCDC6"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-
-                        <Picker
-                            x:Name="PckTipoDespesa"
-                            Title="Selecione o tipo"
-                            Grid.Column="0"
-                            FontFamily="PoppinsRegular"
-                            FontSize="14"
-                            TextColor="#334155"
-                            TitleColor="#94A3B8">
-
-                            <Picker.Items>
-                                <x:String>Combustível</x:String>
-                                <x:String>Pedágio</x:String>
-                                <x:String>Manutenção</x:String>
-                                <x:String>Alimentação</x:String>
-                                <x:String>Hospedagem</x:String>
-                                <x:String>Outros</x:String>
-                            </Picker.Items>
-                        </Picker>
-
-                        <ImageButton
-                            Grid.Column="1"
-                            Padding="8"
-                            Aspect="AspectFit"
-                            BackgroundColor="Transparent"
-                            HeightRequest="30"
-                            Source="seta_para_baixo.png"
-                            VerticalOptions="Center"
-                            WidthRequest="30" />
-                    </Grid>
+                <!--  CATEGORIA  -->
+                <HorizontalStackLayout Spacing="8">
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Categoria" TextColor="#0F172A" />
+                </HorizontalStackLayout>
+                <Border Margin="0,5,0,18" Padding="10,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Picker Title="Selecione a categoria" FontFamily="PoppinsRegular" FontSize="14" ItemDisplayBinding="{Binding Nome}" ItemsSource="{Binding CategoriasFiltradas}" SelectedItem="{Binding CategoriaSelecionada}" TextColor="#334155" />
                 </Border>
 
                 <!--  DESCRIÇÃO  -->
                 <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        VerticalOptions="Center"
-                        WidthRequest="11" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Descrição"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Descrição" TextColor="#0F172A" />
                 </HorizontalStackLayout>
-
-                <Border
-                    Margin="0,5,0,25"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <Entry
-                        x:Name="TxtDescricao"
-                        BackgroundColor="Transparent"
-                        ClearButtonVisibility="WhileEditing"
-                        FontFamily="PoppinsRegular"
-                        FontSize="14"
-                        Placeholder="Digite a descrição"
-                        PlaceholderColor="#94A3B8"
-                        TextColor="#334155" />
+                <Border Margin="0,5,0,18" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="14" Placeholder="Ex.: Frete VG-1 ou Energia Galpão" PlaceholderColor="#94A3B8" Text="{Binding Descricao}" TextColor="#334155" />
                 </Border>
 
                 <!--  VALOR  -->
                 <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        VerticalOptions="Center"
-                        WidthRequest="11" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Valor"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Valor (R$)" TextColor="#0F172A" />
                 </HorizontalStackLayout>
-
-                <Border
-                    Margin="0,5,0,25"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <Entry
-                        x:Name="TxtValor"
-                        BackgroundColor="Transparent"
-                        FontFamily="PoppinsRegular"
-                        FontSize="14"
-                        Keyboard="Numeric"
-                        Placeholder="R$ 0,00"
-                        PlaceholderColor="#94A3B8"
-                        TextColor="#334155" />
-                </Border>
-
-                <!--  DATA  -->
-                <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        VerticalOptions="Center"
-                        WidthRequest="11" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Data"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
-                </HorizontalStackLayout>
-
-                <Border
-                    Margin="0,5,0,25"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <DatePicker
-                        x:Name="DpData"
-                        BackgroundColor="Transparent"
-                        FontFamily="PoppinsRegular"
-                        FontSize="14"
-                        Format="dd/MM/yyyy"
-                        TextColor="#334155" />
-                </Border>
-
-                <!--  ROTA ASSOCIADA  -->
-                <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        VerticalOptions="Center"
-                        WidthRequest="11" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Rota Associada"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
-                </HorizontalStackLayout>
-
-                <Border
-                    Margin="0,5,0,25"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-
-                        <Picker
-                            x:Name="PckRotaAssociada"
-                            Title="Selecione a rota"
-                            Grid.Column="0"
-                            FontFamily="PoppinsRegular"
-                            FontSize="13"
-                            TextColor="#334155"
-                            TitleColor="#94A3B8">
-
-                            <Picker.Items>
-                                <x:String>Varginha → Três Pontas</x:String>
-                                <x:String>Varginha → São Paulo</x:String>
-                                <x:String>Varginha → Belo Horizonte</x:String>
-                                <x:String>Outra rota</x:String>
-                            </Picker.Items>
-                        </Picker>
-
-                        <ImageButton
-                            Grid.Column="1"
-                            Padding="8"
-                            Aspect="AspectFit"
-                            BackgroundColor="Transparent"
-                            HeightRequest="30"
-                            Source="seta_para_baixo.png"
-                            VerticalOptions="Center"
-                            WidthRequest="30" />
+                <Border Margin="0,5,0,18" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Grid.Column="0" FontFamily="PoppinsSemiBold" FontSize="14" Text="R$" TextColor="#64748B" VerticalOptions="Center" />
+                        <Entry Grid.Column="1" BackgroundColor="Transparent" FontFamily="PoppinsRegular" FontSize="14" Keyboard="Numeric" Placeholder="0,00" PlaceholderColor="#94A3B8" Text="{Binding ValorTexto}" TextColor="#334155" />
                     </Grid>
                 </Border>
+
+                <!--  CONTROLE DE COMBUSTÍVEL (CONDICIONAL)  -->
+                <Border Margin="0,0,0,18" Padding="14" BackgroundColor="#EFF6FF" IsVisible="{Binding EhCombustivel}" Stroke="#BFDBFE" StrokeShape="RoundRectangle 18" StrokeThickness="1">
+                    <VerticalStackLayout Spacing="10">
+                        <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="Controle de Combustível" TextColor="#1D61D2" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="Qtd. Litros" TextColor="#0F172A" />
+                                <Border Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                                    <Entry BackgroundColor="Transparent" FontFamily="PoppinsRegular" FontSize="14" Keyboard="Numeric" Placeholder="0" Text="{Binding LitrosTexto}" TextColor="#334155" />
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label FontFamily="PoppinsSemiBold" FontSize="12" Text="Preço / Litro" TextColor="#0F172A" />
+                                <Border Padding="12,0" BackgroundColor="#DBEAFE" HeightRequest="46" Stroke="#BFDBFE" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                                    <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="{Binding PrecoLitroTexto}" TextColor="#1D61D2" VerticalOptions="Center" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--  VIAGEM ASSOCIADA (OPCIONAL)  -->
+                <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="Viagem Associada (Opcional)" TextColor="#0F172A" />
+                <Border Margin="0,5,0,18" Padding="10,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Picker FontFamily="PoppinsRegular" FontSize="14" ItemDisplayBinding="{Binding Descricao}" ItemsSource="{Binding Viagens}" SelectedItem="{Binding ViagemSelecionada}" TextColor="#334155" />
+                </Border>
+
+                <!--  STATUS E VENCIMENTO  -->
+                <Grid Margin="0,0,0,18" ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <VerticalStackLayout Grid.Column="0" Spacing="5">
+                        <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="Status" TextColor="#0F172A" />
+                        <Border Padding="10,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                            <Picker FontFamily="PoppinsRegular" FontSize="13" SelectedIndex="{Binding StatusIndex}" TextColor="#334155">
+                                <Picker.Items>
+                                    <x:String>Pago / Recebido</x:String>
+                                    <x:String>Pendente</x:String>
+                                </Picker.Items>
+                            </Picker>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="1" Spacing="5">
+                        <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="Data / Vencimento" TextColor="#0F172A" />
+                        <Border Padding="10,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                            <DatePicker BackgroundColor="Transparent" Date="{Binding DataVencimento}" FontFamily="PoppinsRegular" FontSize="13" Format="dd/MM/yyyy" TextColor="#334155" />
+                        </Border>
+                    </VerticalStackLayout>
+                </Grid>
+
+                <!--  DATA DE PAGAMENTO  -->
+                <VerticalStackLayout IsVisible="{Binding EhPago}" Spacing="0">
+                    <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="Data do Pagamento / Recebimento" TextColor="#0F172A" />
+                    <Border Margin="0,5,0,18" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                        <DatePicker BackgroundColor="Transparent" Date="{Binding DataPagamento}" FontFamily="PoppinsRegular" FontSize="14" Format="dd/MM/yyyy" TextColor="#334155" />
+                    </Border>
+                </VerticalStackLayout>
 
                 <!--  FORMA DE PAGAMENTO  -->
                 <HorizontalStackLayout Spacing="8">
-                    <Ellipse
-                        Fill="#E66D17"
-                        HeightRequest="11"
-                        VerticalOptions="Center"
-                        WidthRequest="11" />
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="15"
-                        Text="Forma de Pagamento"
-                        TextColor="#0F172A"
-                        VerticalOptions="Center" />
+                    <Ellipse Fill="#E66D17" HeightRequest="11" VerticalOptions="Center" WidthRequest="11" />
+                    <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Forma de Pagamento" TextColor="#0F172A" />
                 </HorizontalStackLayout>
-
-                <Border
-                    Margin="0,5,0,20"
-                    Padding="12,0"
-                    BackgroundColor="White"
-                    Stroke="#D1D5DB"
-                    StrokeShape="RoundRectangle 22"
-                    StrokeThickness="1">
-
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-
-                        <Picker
-                            x:Name="PckFormaPagamento"
-                            Title="Selecione a forma de pagamento"
-                            Grid.Column="0"
-                            FontFamily="PoppinsRegular"
-                            FontSize="13"
-                            TextColor="#334155"
-                            TitleColor="#94A3B8">
-
-                            <Picker.Items>
-                                <x:String>Cartão Frota</x:String>
-                                <x:String>Cartão Corporativo</x:String>
-                                <x:String>Dinheiro</x:String>
-                                <x:String>PIX</x:String>
-                                <x:String>Outro</x:String>
-                            </Picker.Items>
-                        </Picker>
-
-                        <ImageButton
-                            Grid.Column="1"
-                            Padding="8"
-                            Aspect="AspectFit"
-                            BackgroundColor="Transparent"
-                            HeightRequest="30"
-                            Source="seta_para_baixo.png"
-                            VerticalOptions="Center"
-                            WidthRequest="30" />
-
-                    </Grid>
-
+                <Border Margin="0,5,0,18" Padding="10,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
+                    <Picker Title="Selecione a forma de pagamento" FontFamily="PoppinsRegular" FontSize="14" ItemDisplayBinding="{Binding Nome}" ItemsSource="{Binding FormasPagamento}" SelectedItem="{Binding FormaPagamentoSelecionada}" TextColor="#334155" />
                 </Border>
 
-                <Grid
-                    Padding="16,4"
-                    ColumnDefinitions="Auto,*"
-                    ColumnSpacing="6">
+                <!--  COMPROVANTE  -->
+                <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="Comprovante / Nota (Opcional)" TextColor="#0F172A" />
+                <Border Margin="0,5,0,14" Padding="12,8" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 18" StrokeThickness="1">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Button Grid.Column="0" Padding="14,0" BackgroundColor="#E0F2FE" Command="{Binding EscolherComprovanteCommand}" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="38" Text="Anexar foto" TextColor="#2C63B1" />
+                            <Label Grid.Column="1" FontFamily="PoppinsRegular" FontSize="12" LineBreakMode="TailTruncation" Text="{Binding NomeArquivoComprovante}" TextColor="#64748B" VerticalOptions="Center" />
+                            <Button Grid.Column="2" Padding="10,0" BackgroundColor="#FEE2E2" Command="{Binding RemoverComprovanteCommand}" CornerRadius="8" FontFamily="PoppinsBold" FontSize="12" HeightRequest="32" IsVisible="{Binding TemComprovante}" Text="✕" TextColor="#DC2626" />
+                        </Grid>
+                        <Image Aspect="AspectFit" HeightRequest="150" IsVisible="{Binding TemComprovante}" Source="{Binding CaminhoComprovanteLocal}" />
+                    </VerticalStackLayout>
+                </Border>
 
-                    <Label
-                        Grid.Column="0"
-                        FontAttributes="Bold"
-                        FontSize="16"
-                        Text="*"
-                        TextColor="#DC2626"
-                        VerticalOptions="Center" />
-
-                    <Label
-                        Grid.Column="1"
-                        FontSize="14"
-                        Text="Todos os campos são obrigatórios."
-                        TextColor="#64748B"
-                        VerticalOptions="Center" />
-
-                </Grid>
+                <ActivityIndicator Color="#2C63B1" IsRunning="{Binding EstaSalvando}" IsVisible="{Binding EstaSalvando}" />
 
             </VerticalStackLayout>
-
         </ScrollView>
 
-        <!--  RODAPÉ FIXO  -->
-        <Grid
-            Grid.Row="2"
-            Padding="16,10"
-            BackgroundColor="White"
-            ColumnDefinitions="*,*"
-            ColumnSpacing="6">
+        <BoxView Grid.Row="2" Color="#E2E8F0" />
 
-            <Button
-                Grid.Column="0"
-                Padding="54,0"
-                BackgroundColor="White"
-                BorderColor="#D1D5DB"
-                BorderWidth="1"
-                Clicked="OnCancelarClicked"
-                CornerRadius="9"
-                FontSize="14"
-                HeightRequest="42"
-                HorizontalOptions="End"
-                Text="CANCELAR"
-                TextColor="#334155" />
-
-            <Button
-                Grid.Column="1"
-                Padding="54,0"
-                BackgroundColor="#2C63B1"
-                CornerRadius="9"
-                FontFamily="PoppinsSemiBold"
-                FontSize="14"
-                HeightRequest="42"
-                HorizontalOptions="Center"
-                Text="SALVAR"
-                TextColor="White" />
+        <!--  RODAPÉ  -->
+        <Grid Grid.Row="3" Padding="16,12" BackgroundColor="White" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Grid.Column="0" BackgroundColor="White" BorderColor="#D1D5DB" BorderWidth="1" Command="{Binding CancelarCommand}" CornerRadius="9" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="44" Text="{Binding TextoBotaoCancelar}" TextColor="#334155" />
+            <Button Grid.Column="1" BackgroundColor="#2C63B1" Command="{Binding SalvarCommand}" CornerRadius="9" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="44" IsEnabled="{Binding PodeSalvar}" IsVisible="{Binding MostrarBotaoSalvar}" Text="{Binding TextoBotaoSalvar}" TextColor="White" />
         </Grid>
-        
+
     </Grid>
-    
 </ContentPage>

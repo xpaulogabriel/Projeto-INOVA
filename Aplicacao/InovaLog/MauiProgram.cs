@@ -98,7 +98,7 @@ public static class MauiProgram
         builder.Services.AddTransient<MinhaContaViewModel>();
         builder.Services.AddTransient<MinhaContaPage>();
 
-        // 7 Registro de Frota
+        // 7. Registro de Frota
         builder.Services.AddTransient<NovoVeiculoViewModel>();
         builder.Services.AddTransient<NovoVeiculoPage>();
         builder.Services.AddTransient<NovaRotaViewModel>();
@@ -106,7 +106,7 @@ public static class MauiProgram
         builder.Services.AddTransient<ManutencaoPlanoKmViewModel>();
         builder.Services.AddTransient<ManutencaoPlanoKmPage>();
 
-        // 8 Registro de Viagem:
+        // 8. Registro de Viagem:
 
         builder.Services.AddTransient<MotoristasViewModel>();
         builder.Services.AddTransient<MotoristasPage>();
@@ -116,6 +116,13 @@ public static class MauiProgram
         builder.Services.AddTransient<GastoEstradaPage>();
         builder.Services.AddTransient<ExtratoViagemViewModel>();
         builder.Services.AddTransient<ExtratoViagemPage>();
+
+        // 9. Registro do Financeiro:
+
+        builder.Services.AddTransient<FinanceiroViewModel>();
+        builder.Services.AddTransient<FinanceiroPage>();
+        builder.Services.AddTransient<NovaMovimentacaoViewModel>();
+        builder.Services.AddTransient<NovaDespesaPag>();
 
 
 

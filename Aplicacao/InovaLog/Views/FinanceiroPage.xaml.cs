@@ -4,84 +4,75 @@ namespace InovaLog.Views;
 
 public partial class FinanceiroPage : ContentPage
 {
-    private int _abaSelecionada;
+    private readonly FinanceiroViewModel _viewModel;
 
-    // Títulos das abas do Financeiro.
-    private readonly string[] _titulosAbas ={
-        "Resumo & Extrato","Financiamentos","Projeções"
-    };
-
-    public FinanceiroPage()
+    public FinanceiroPage(FinanceiroViewModel viewModel)
     {
         InitializeComponent();
-        // Mantém o ViewModel utilizado pelo gráfico.
-        BindingContext = new FinanceiroViewModel();
-        // Abre inicialmente no Resumo.
-        AtualizarAba(0);
+        _viewModel = viewModel;
+        BindingContext = _viewModel;
     }
 
-    // VOLTAR UMA ABA.
-    private void OnAbaAnteriorClicked (object? sender,EventArgs e) {
-        if (_abaSelecionada > 0) { AtualizarAba(_abaSelecionada - 1);
-        }
-    }
-
-    // AVANÇAR UMA ABA.
-    private void OnProximaAbaClicked (object? sender,EventArgs e) {
-        if (_abaSelecionada < _titulosAbas.Length - 1) {
-            AtualizarAba(_abaSelecionada + 1);
-        }
-    }
-
-    // ATUALIZA A ABA SELECIONADA.
-    private void AtualizarAba(int indice)
+    protected override async void OnAppearing()
     {
-        if (indice < 0 || indice >= _titulosAbas.Length)
-            return;
-
-        _abaSelecionada = indice;
-
-        // Atualiza o título central do carrossel.
-        TextoAbaSelecionada.Text = _titulosAbas[indice];
-
-        bool resumo = indice == 0;
-        bool financiamentos = indice == 1;
-        bool projecoes = indice == 2;
-
-        // Exibe somente o conteúdo da aba selecionada.
-        ConteudoResumo.IsVisible = resumo;
-        ConteudoFinanciamentos.IsVisible = financiamentos;
-        ConteudoProjecoes.IsVisible = projecoes;
-
-        // Configura o botão inferior.
-        BtnAcaoFinanceira.IsVisible = !projecoes;
-
-        if (resumo) {
-            BtnAcaoFinanceira.Text = "+ NOVA DESPESA";
-        }
-        else if (financiamentos) {
-            BtnAcaoFinanceira.Text = "+ NOVA DÍVIDA";
-        }
-
-        // Desativa a seta esquerda na primeira aba.
-        BtnAbaAnterior.IsEnabled = indice > 0;
-        BtnAbaAnterior.Opacity = indice > 0 ? 1 : 0.3;
-
-        // Desativa a seta direita na última aba.
-        BtnProximaAba.IsEnabled =
-            indice < _titulosAbas.Length - 1;
-
-        BtnProximaAba.Opacity =
-            indice < _titulosAbas.Length - 1 ? 1 : 0.3;
+        base.OnAppearing();
+        await _viewModel.CarregarDadosAsync();
     }
 
-    // NAVEGAÇÃO PARA NOVA DESPESA OU NOVA DÍVIDA.
-    private async void OnAcaoFinanceiraClicked (object? sender,EventArgs e) {
-        if (_abaSelecionada == 0) {
-            await Navigation.PushAsync(new NovaDespesaPag());
+    private void OnExtratoTapped(object? sender, TappedEventArgs e) => MostrarAba(0);
+    private void OnFinanciamentosTapped(object? sender, TappedEventArgs e) => MostrarAba(1);
+    private void OnProjecoesTapped(object? sender, TappedEventArgs e) => MostrarAba(2);
+
+    private void MostrarAba(int aba)
+    {
+        ConteudoResumo.IsVisible = aba == 0;
+        ConteudoFinanciamentos.IsVisible = aba == 1;
+        ConteudoProjecoes.IsVisible = aba == 2;
+
+        ConfigurarAba(AbaExtrato, aba == 0);
+        ConfigurarAba(AbaFinanciamentos, aba == 1);
+        ConfigurarAba(AbaProjecoes, aba == 2);
+    }
+
+    private static void ConfigurarAba(Border aba, bool selecionada)
+    {
+        aba.BackgroundColor = selecionada ? Color.FromArgb("#1675F8") : Colors.White;
+        aba.Stroke = selecionada ? Colors.Transparent : Color.FromArgb("#E2E8F0");
+
+        if (aba.Content is Label texto)
+        {
+            texto.TextColor = selecionada ? Colors.White : Color.FromArgb("#64748B");
+            texto.FontFamily = selecionada ? "PoppinsSemiBold" : "PoppinsMedium";
         }
-        else if (_abaSelecionada == 1) {
-            await Navigation.PushAsync(new NovaDividaPage());
-        }
+    }
+
+    private async void OnNovoLancamentoClicked(object? sender, EventArgs e)
+        => await Shell.Current.GoToAsync(nameof(NovaDespesaPag));
+
+    private async void OnNovaDividaClicked(object? sender, EventArgs e)
+        => await Shell.Current.GoToAsync(nameof(NovaDividaPage));
+
+    private void OnDarBaixaClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MovimentacaoItem item)
+            _viewModel.DarBaixaCommand.Execute(item);
+    }
+
+    private void OnInspecionarTransacaoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MovimentacaoItem item)
+            _viewModel.InspecionarTransacaoCommand.Execute(item);
+    }
+
+    private void OnEditarTransacaoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MovimentacaoItem item)
+            _viewModel.EditarTransacaoCommand.Execute(item);
+    }
+
+    private void OnExcluirTransacaoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MovimentacaoItem item)
+            _viewModel.ExcluirTransacaoCommand.Execute(item);
     }
 }

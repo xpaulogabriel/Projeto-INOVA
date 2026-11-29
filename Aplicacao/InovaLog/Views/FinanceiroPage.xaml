@@ -9,21 +9,16 @@
     Title="Financeiro"
     x:DataType="vm:FinanceiroViewModel"
     BackgroundColor="#F8F8F8"
-    NavigationPage.HasNavigationBar="False">
+    Shell.NavBarIsVisible="False">
 
     <ContentPage.Behaviors>
         <toolkit:StatusBarBehavior StatusBarColor="#2C63B1" StatusBarStyle="LightContent" />
     </ContentPage.Behaviors>
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="0">
+    <Grid RowDefinitions="85,65,*" RowSpacing="0">
 
-        <!--  CABEÇALHO ORIGINAL  -->
-        <Grid
-            Grid.Row="0"
-            Padding="20,8,15,8"
-            ColumnDefinitions="*"
-            HeightRequest="85">
-
+        <!--  CABEÇALHO  -->
+        <Grid Grid.Row="0" Padding="20,8,15,8" HeightRequest="85">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="1,0" EndPoint="1,1">
                     <GradientStop Offset="0" Color="#2C63B1" />
@@ -31,997 +26,200 @@
                 </LinearGradientBrush>
             </Grid.Background>
 
-            <Label
-                Grid.Column="0"
-                FontFamily="PoppinsSemiBold"
-                FontSize="22"
-                Text="Financeiro"
-                TextColor="White"
-                VerticalOptions="Center" />
+            <Label FontFamily="PoppinsSemiBold" FontSize="22" Text="Financeiro" TextColor="White" VerticalOptions="Center" />
         </Grid>
 
-        <!--  CARROSSEL DE ABAS SUPERIORES  -->
-        <Grid
-            Grid.Row="1"
-            Padding="16,10"
-            BackgroundColor="#F8F8F8"
-            ColumnDefinitions="36,*,36"
-            ColumnSpacing="6">
-
-            <!--  SETA ANTERIOR  -->
-            <ImageButton
-                x:Name="BtnAbaAnterior"
-                Grid.Column="0"
-                Padding="2"
-                BackgroundColor="Transparent"
-                Clicked="OnAbaAnteriorClicked"
-                HeightRequest="42"
-                Source="seta_esquerda.svg"
-                VerticalOptions="Center" />
-
-            <!--  ABA SELECIONADA  -->
-            <Border
-                Grid.Column="1"
-                Padding="20,8"
-                BackgroundColor="#1EA1E8"
-                HorizontalOptions="Center"
-                StrokeThickness="0"
-                VerticalOptions="Center">
-
-                <Border.StrokeShape>
-                    <RoundRectangle CornerRadius="9999" />
-                </Border.StrokeShape>
-
-                <Label
-                    x:Name="TextoAbaSelecionada"
-                    FontFamily="PoppinsSemiBold"
-                    FontSize="16"
-                    HorizontalTextAlignment="Center"
-                    Text="Resumo &amp; Extrato"
-                    TextColor="White"
-                    VerticalTextAlignment="Center" />
+        <!--  ABAS EM PÍLULA  -->
+        <Grid Grid.Row="1" Padding="10,8" BackgroundColor="#F8F8F8" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Border x:Name="AbaExtrato" Grid.Column="0" Padding="3,5" BackgroundColor="#1675F8" StrokeShape="RoundRectangle 18" StrokeThickness="0" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnExtratoTapped" />
+                </Border.GestureRecognizers>
+                <Label FontFamily="PoppinsSemiBold" FontSize="12" HorizontalTextAlignment="Center" Text="Extrato" TextColor="White" VerticalTextAlignment="Center" />
             </Border>
 
-            <!--  SETA PRÓXIMA  -->
-            <ImageButton
-                x:Name="BtnProximaAba"
-                Grid.Column="2"
-                Padding="2"
-                BackgroundColor="Transparent"
-                Clicked="OnProximaAbaClicked"
-                HeightRequest="42"
-                Source="seta_direita.svg"
-                VerticalOptions="Center" />
+            <Border x:Name="AbaFinanciamentos" Grid.Column="1" Padding="3,5" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" StrokeThickness="1" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnFinanciamentosTapped" />
+                </Border.GestureRecognizers>
+                <Label FontFamily="PoppinsMedium" FontSize="12" HorizontalTextAlignment="Center" Text="Financiamentos" TextColor="#64748B" VerticalTextAlignment="Center" />
+            </Border>
 
+            <Border x:Name="AbaProjecoes" Grid.Column="2" Padding="3,5" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" StrokeThickness="1" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnProjecoesTapped" />
+                </Border.GestureRecognizers>
+                <Label FontFamily="PoppinsMedium" FontSize="12" HorizontalTextAlignment="Center" Text="Projeções" TextColor="#64748B" VerticalTextAlignment="Center" />
+            </Border>
         </Grid>
 
+        <!--  CONTEÚDO  -->
+        <Grid Grid.Row="2">
+            <ScrollView>
+                <VerticalStackLayout Padding="16,12,16,24" Spacing="16">
 
-        <!--  ÁREA PRINCIPAL  -->
-        <ScrollView Grid.Row="2">
+                    <ActivityIndicator Color="#1D61D2" IsRunning="{Binding Carregando}" IsVisible="{Binding Carregando}" />
 
-            <Grid>
-                <!--  ======================================  -->
-                <!--  CONTEÚDO: RESUMO & EXTRATO  -->
-                <!--  ======================================  -->
-                <VerticalStackLayout
-                    x:Name="ConteudoResumo"
-                    Padding="16,16,16,25"
-                    IsVisible="True"
-                    Spacing="18">
+                    <!--  ABA 1: EXTRATO & RESUMO  -->
+                    <VerticalStackLayout x:Name="ConteudoResumo" Spacing="16">
 
-                    <!--  SALDO DO MÊS  -->
-                    <Border
-                        Padding="18"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 18"
-                        StrokeThickness="1">
+                        <!--  SELETOR DE PERÍODO  -->
+                        <Border Padding="8,6" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 14" StrokeThickness="1">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <Button Grid.Column="0" Padding="12,0" BackgroundColor="#F1F5F9" Command="{Binding MesAnteriorCommand}" CornerRadius="8" FontFamily="PoppinsBold" FontSize="14" HeightRequest="34" Text="◀" TextColor="#334155" />
 
-                        <VerticalStackLayout Spacing="12">
+                                <Label Grid.Column="1" FontFamily="PoppinsSemiBold" FontSize="14" HorizontalTextAlignment="Center" Text="{Binding PeriodoTexto}" TextColor="#0F172A" VerticalOptions="Center">
+                                    <Label.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding AlternarTodosMesesCommand}" />
+                                    </Label.GestureRecognizers>
+                                </Label>
 
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label
-                                    FontFamily="PoppinsMedium"
-                                    FontSize="13"
-                                    Text="Saldo Acumulado do Mês"
-                                    TextColor="#64748B"
-                                    VerticalOptions="Center" />
-
-                                <Border
-                                    Grid.Column="1"
-                                    Padding="10,5"
-                                    BackgroundColor="#E0F2FE"
-                                    StrokeShape="RoundRectangle 12"
-                                    StrokeThickness="0">
-
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="11"
-                                        Text="Setembro"
-                                        TextColor="#2C63B1" />
-                                </Border>
+                                <Button Grid.Column="2" Padding="12,0" BackgroundColor="#F1F5F9" Command="{Binding ProximoMesCommand}" CornerRadius="8" FontFamily="PoppinsBold" FontSize="14" HeightRequest="34" Text="▶" TextColor="#334155" />
                             </Grid>
+                        </Border>
 
-                            <Label
-                                FontFamily="PoppinsBold"
-                                FontSize="30"
-                                Text="R$ 12.450,00"
-                                TextColor="#0F172A" />
-                        </VerticalStackLayout>
-                    </Border>
+                        <!--  CARD DE SALDO  -->
+                        <Border Padding="18" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" StrokeThickness="1">
+                            <VerticalStackLayout Spacing="6">
+                                <Label FontFamily="PoppinsMedium" FontSize="12" Text="SALDO REALIZADO (PAGO)" TextColor="#64748B" />
+                                <Label FontFamily="PoppinsBold" FontSize="28" Text="{Binding SaldoRealizadoTexto}" TextColor="{Binding CorSaldo}" />
+                                <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding SaldoPrevistoTexto}" TextColor="#64748B" />
+                            </VerticalStackLayout>
+                        </Border>
 
-                    <!--  GRÁFICO FINANCEIRO  -->
-                    <Border
-                        Padding="14"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 20"
-                        StrokeThickness="1">
+                        <!--  GRÁFICO FINANCEIRO  -->
+                        <Border Padding="14" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" StrokeThickness="1">
+                            <VerticalStackLayout Spacing="12">
+                                <Label FontFamily="PoppinsSemiBold" FontSize="16" Text="Visão Financeira do Período" TextColor="#0F172A" />
 
-                        <VerticalStackLayout Spacing="14">
+                                <FlexLayout AlignItems="Center" JustifyContent="Start" Wrap="Wrap">
+                                    <HorizontalStackLayout Margin="0,2,12,2" Spacing="5">
+                                        <Ellipse Fill="#10B981" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                                        <Label FontSize="12" Text="Receitas" TextColor="#0F172A" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                    <HorizontalStackLayout Margin="0,2,12,2" Spacing="5">
+                                        <Ellipse Fill="#EF4444" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                                        <Label FontSize="12" Text="Despesas Gerais" TextColor="#0F172A" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                    <HorizontalStackLayout Margin="0,2,0,2" Spacing="5">
+                                        <Ellipse Fill="#F59E0B" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                                        <Label FontSize="12" Text="Combustível" TextColor="#0F172A" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </FlexLayout>
 
-                            <Label
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="18"
-                                Text="Visão financeira mensal"
-                                TextColor="#0F172A" />
+                                <Border Padding="5" BackgroundColor="#F8FAFC" Stroke="#E2E8F0" StrokeShape="RoundRectangle 14" StrokeThickness="1">
+                                    <lvc:CartesianChart BackgroundColor="#F8FAFC" HeightRequest="220" HorizontalOptions="Fill" Series="{Binding Series}" XAxes="{Binding XAxes}" YAxes="{Binding YAxes}" />
+                                </Border>
 
-                            <!--  LEGENDA  -->
-                            <FlexLayout
-                                AlignItems="Center"
-                                JustifyContent="Start"
-                                Wrap="Wrap">
+                                <!--  RESUMO NUMÉRICO  -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                                    <Ellipse Grid.Row="0" Grid.Column="0" Margin="0,0,8,0" Fill="#10B981" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                                    <Label Grid.Row="0" Grid.Column="1" FontFamily="PoppinsMedium" FontSize="13" Text="Receitas" TextColor="#0F172A" />
+                                    <Label Grid.Row="0" Grid.Column="2" FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding TotalReceitasTexto}" TextColor="#10B981" />
 
-                                <HorizontalStackLayout Margin="0,3,12,3" Spacing="5">
-                                    <Ellipse
-                                        Fill="#10B981"
-                                        HeightRequest="10"
-                                        VerticalOptions="Center"
-                                        WidthRequest="10" />
-                                    <Label
-                                        FontSize="13"
-                                        Text="Receitas"
-                                        TextColor="#0F172A"
-                                        VerticalOptions="Center" />
-                                </HorizontalStackLayout>
+                                    <Ellipse Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" Fill="#EF4444" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                                    <Label Grid.Row="1" Grid.Column="1" FontFamily="PoppinsMedium" FontSize="13" Text="Despesas Gerais" TextColor="#0F172A" />
+                                    <Label Grid.Row="1" Grid.Column="2" FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding TotalDespesasGeraisTexto}" TextColor="#EF4444" />
 
-                                <HorizontalStackLayout Margin="0,3,12,3" Spacing="5">
-                                    <Ellipse
-                                        Fill="#EF4444"
-                                        HeightRequest="10"
-                                        VerticalOptions="Center"
-                                        WidthRequest="10" />
-                                    <Label
-                                        FontSize="14"
-                                        Text="Despesas Gerais"
-                                        TextColor="#0F172A"
-                                        VerticalOptions="Center" />
-                                </HorizontalStackLayout>
+                                    <Ellipse Grid.Row="2" Grid.Column="0" Margin="0,0,8,0" Fill="#F59E0B" HeightRequest="10" VerticalOptions="Center" WidthRequest="10" />
+                                    <Label Grid.Row="2" Grid.Column="1" FontFamily="PoppinsMedium" FontSize="13" Text="Combustível" TextColor="#0F172A" />
+                                    <Label Grid.Row="2" Grid.Column="2" FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding TotalCombustivelTexto}" TextColor="#F59E0B" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
 
-                                <HorizontalStackLayout Margin="0,3,0,3" Spacing="5">
-                                    <Ellipse
-                                        Fill="#F59E0B"
-                                        HeightRequest="10"
-                                        VerticalOptions="Center"
-                                        WidthRequest="10" />
-                                    <Label
-                                        FontSize="13"
-                                        Text="Combustível"
-                                        TextColor="#0F172A"
-                                        VerticalOptions="Center" />
-                                </HorizontalStackLayout>
-                            </FlexLayout>
+                        <!--  CABEÇALHO DE LANÇAMENTOS + BOTÃO NOVO  -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Lançamentos" TextColor="#0F172A" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovoLancamentoClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVO LANÇAMENTO" TextColor="White" VerticalOptions="Center" />
+                        </Grid>
 
-                            <Border
-                                Padding="5"
-                                BackgroundColor="#F8FAFC"
-                                Stroke="#E2E8F0"
-                                StrokeShape="RoundRectangle 14"
-                                StrokeThickness="1">
-
-                                <lvc:CartesianChart
-                                    BackgroundColor="#F8FAFC"
-                                    HeightRequest="250"
-                                    HorizontalOptions="Fill"
-                                    Series="{Binding Series}"
-                                    XAxes="{Binding XAxes}"
-                                    YAxes="{Binding YAxes}" />
+                        <!--  BUSCA E FILTRO  -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Border Grid.Column="0" Padding="12,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                                <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="13" HeightRequest="40" Placeholder="Buscar descrição, categoria ou VG..." PlaceholderColor="#94A3B8" Text="{Binding BuscaTransacao}" TextColor="#0F172A" />
                             </Border>
+
+                            <Border Grid.Column="1" Padding="8,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                                <Picker FontFamily="PoppinsMedium" FontSize="12" HeightRequest="40" ItemsSource="{Binding OpcoesFiltroTipo}" SelectedItem="{Binding FiltroTipoSelecionado}" TextColor="#0F172A" />
+                            </Border>
+                        </Grid>
+
+                        <!--  LISTA DE TRANSAÇÕES  -->
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Transacoes}" Spacing="12">
+                            <BindableLayout.EmptyView>
+                                <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhum lançamento encontrado neste período." TextColor="#64748B" />
+                            </BindableLayout.EmptyView>
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MovimentacaoItem">
+                                    <Border Padding="14" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 15" StrokeThickness="1">
+                                        <VerticalStackLayout Spacing="10">
+                                            <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10">
+                                                <Border Grid.Column="0" BackgroundColor="{Binding CorFundoIcone}" HeightRequest="42" StrokeShape="RoundRectangle 12" StrokeThickness="0" VerticalOptions="Center" WidthRequest="42">
+                                                    <Image Aspect="AspectFit" HeightRequest="24" HorizontalOptions="Center" Source="{Binding IconeSource}" VerticalOptions="Center" WidthRequest="24" />
+                                                </Border>
+
+                                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="13" LineBreakMode="TailTruncation" MaxLines="1" Text="{Binding Descricao}" TextColor="#0F172A" />
+                                                    <Label FontFamily="PoppinsRegular" FontSize="11" Text="{Binding Subtitulo}" TextColor="#64748B" />
+                                                </VerticalStackLayout>
+
+                                                <Label Grid.Column="2" FontFamily="PoppinsBold" FontSize="13" Text="{Binding ValorTexto}" TextColor="{Binding CorValor}" VerticalOptions="Center" />
+                                            </Grid>
+
+                                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                                                <Border Grid.Column="0" Padding="8,3" BackgroundColor="{Binding CorFundoStatus}" StrokeShape="RoundRectangle 8" StrokeThickness="0" VerticalOptions="Center">
+                                                    <Label FontFamily="PoppinsBold" FontSize="10" Text="{Binding StatusTexto}" TextColor="{Binding CorTextoStatus}" />
+                                                </Border>
+
+                                                <Border Grid.Column="1" Padding="8,3" BackgroundColor="#E0F2FE" IsVisible="{Binding TemOrigem}" StrokeShape="RoundRectangle 8" StrokeThickness="0" VerticalOptions="Center">
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="10" Text="{Binding OrigemBadge}" TextColor="#2C63B1" />
+                                                </Border>
+
+                                                <Button Grid.Column="2" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnDarBaixaClicked" CornerRadius="8" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" HorizontalOptions="End" IsVisible="{Binding EhPendente}" Text="✓ Dar Baixa" TextColor="#15803D" />
+                                            </Grid>
+
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Button Padding="12,0" BackgroundColor="#F1F5F9" Clicked="OnInspecionarTransacaoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Inspecionar" TextColor="#334155" />
+                                                <Button Padding="12,0" BackgroundColor="#E0F2FE" Clicked="OnEditarTransacaoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Editar" TextColor="#2C63B1" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirTransacaoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Excluir" TextColor="#DC2626" />
+                                            </HorizontalStackLayout>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
-                    </Border>
 
-                    <!--  RESUMO FINANCEIRO  -->
-                    <Border
-                        Padding="18"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 18"
-                        StrokeThickness="1">
+                        <Button BackgroundColor="#E0F2FE" Command="{Binding CarregarMaisTransacoesCommand}" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="40" IsVisible="{Binding TemMaisTransacoes}" Text="Carregar mais lançamentos" TextColor="#2C63B1" />
+                    </VerticalStackLayout>
 
-                        <VerticalStackLayout Spacing="15">
+                    <!--  ABA 2: FINANCIAMENTOS (SERÁ CONECTADA NA ETAPA 5.3)  -->
+                    <VerticalStackLayout x:Name="ConteudoFinanciamentos" IsVisible="False" Spacing="14">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Contratos e Financiamentos" TextColor="#0F172A" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaDividaClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA DÍVIDA" TextColor="White" VerticalOptions="Center" />
+                        </Grid>
+                        <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Contratos ativos serão carregados na Etapa 5.3." TextColor="#64748B" />
+                    </VerticalStackLayout>
 
-                            <Label
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="18"
-                                Text="Resumo Financeiro"
-                                TextColor="#0F172A" />
-
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <Ellipse
-                                    Margin="0,0,10,0"
-                                    Fill="#10B981"
-                                    HeightRequest="11"
-                                    VerticalOptions="Center"
-                                    WidthRequest="11" />
-
-                                <Label
-                                    Grid.Column="1"
-                                    FontFamily="PoppinsMedium"
-                                    FontSize="14"
-                                    Text="Receitas"
-                                    TextColor="#0F172A"
-                                    VerticalOptions="Center" />
-
-                                <Label
-                                    Grid.Column="2"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="13"
-                                    Text="R$ 18.200,00"
-                                    TextColor="#10B981"
-                                    VerticalOptions="Center" />
-                            </Grid>
-
-                            <BoxView BackgroundColor="#E2E8F0" HeightRequest="1" />
-
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <Ellipse
-                                    Margin="0,0,10,0"
-                                    Fill="#EF4444"
-                                    HeightRequest="11"
-                                    VerticalOptions="Center"
-                                    WidthRequest="11" />
-
-                                <Label
-                                    Grid.Column="1"
-                                    FontFamily="PoppinsMedium"
-                                    FontSize="14"
-                                    Text="Despesas Gerais"
-                                    TextColor="#0F172A"
-                                    VerticalOptions="Center" />
-
-                                <Label
-                                    Grid.Column="2"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="13"
-                                    Text="R$ 5.750,00"
-                                    TextColor="#EF4444"
-                                    VerticalOptions="Center" />
-                            </Grid>
-
-                            <BoxView BackgroundColor="#E2E8F0" HeightRequest="1" />
-
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <Ellipse
-                                    Margin="0,0,10,0"
-                                    Fill="#F59E0B"
-                                    HeightRequest="11"
-                                    VerticalOptions="Center"
-                                    WidthRequest="11" />
-
-                                <Label
-                                    Grid.Column="1"
-                                    FontFamily="PoppinsMedium"
-                                    FontSize="14"
-                                    Text="Combustível"
-                                    TextColor="#0F172A"
-                                    VerticalOptions="Center" />
-
-                                <Label
-                                    Grid.Column="2"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="13"
-                                    Text="R$ 3.120,00"
-                                    TextColor="#F59E0B"
-                                    VerticalOptions="Center" />
-                            </Grid>
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!--  TÍTULO DAS TRANSAÇÕES  -->
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="18"
-                        Text="Últimas Transações"
-                        TextColor="#0F172A" />
-
-                    <!--  TRANSAÇÃO 1 - FRETE (PENDENTE)  -->
-                    <!--  TRANSAÇÃO 1 - FRETE (PENDENTE)  -->
-                    <Border
-                        Padding="14"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 15"
-                        StrokeThickness="1">
-
-                        <VerticalStackLayout Spacing="12">
-
-                            <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="10">
-
-                                <Border
-                                    Grid.Column="0"
-                                    BackgroundColor="#D1FAE5"
-                                    HeightRequest="44"
-                                    StrokeShape="RoundRectangle 13"
-                                    StrokeThickness="0"
-                                    VerticalOptions="Center"
-                                    WidthRequest="44">
-
-                                    <Image
-                                        Aspect="AspectFit"
-                                        HeightRequest="30"
-                                        HorizontalOptions="Center"
-                                        Source="fileinvoicedollarsolidfull.png"
-                                        VerticalOptions="Center"
-                                        WidthRequest="30" />
-                                </Border>
-
-                                <VerticalStackLayout
-                                    Grid.Column="1"
-                                    Spacing="4"
-                                    VerticalOptions="Center">
-
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="12"
-                                        LineBreakMode="TailTruncation"
-                                        MaxLines="1"
-                                        Text="Frete - Varginha → São Paulo"
-                                        TextColor="#0F172A" />
-
-                                    <Label
-                                        FontSize="11"
-                                        Text="Ontem"
-                                        TextColor="#888888" />
-                                </VerticalStackLayout>
-
-                                <Label
-                                    Grid.Column="2"
-                                    FontFamily="PoppinsBold"
-                                    FontSize="12"
-                                    Text="+ R$ 4.200,00"
-                                    TextColor="#10B981"
-                                    VerticalOptions="Center" />
-                            </Grid>
-
-                            <BoxView BackgroundColor="#E2E8F0" HeightRequest="1" />
-
-                            <Grid ColumnDefinitions="*,Auto">
-
-                                <Border
-                                    Padding="10,4"
-                                    BackgroundColor="#FFEDD5"
-                                    HorizontalOptions="Start"
-                                    StrokeShape="RoundRectangle 10"
-                                    StrokeThickness="0"
-                                    VerticalOptions="Center">
-
-                                    <Label
-                                        FontFamily="PoppinsBold"
-                                        FontSize="10"
-                                        Text="PENDENTE"
-                                        TextColor="#F97316" />
-                                </Border>
-
-                                <Button
-                                    Grid.Column="1"
-                                    Padding="14,0"
-                                    BackgroundColor="#E0F2FE"
-                                    CornerRadius="8"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="11"
-                                    HeightRequest="30"
-                                    Text="Ver nota"
-                                    TextColor="#2C63B1" />
-                            </Grid>
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!--  TRANSAÇÃO 2 - ABASTECIMENTO (PAGO)  -->
-                    <Border
-                        Padding="14"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 15"
-                        StrokeThickness="1">
-
-                        <VerticalStackLayout Spacing="12">
-
-                            <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="10">
-
-                                <Border
-                                    Grid.Column="0"
-                                    BackgroundColor="#FEF3C7"
-                                    HeightRequest="44"
-                                    StrokeShape="RoundRectangle 13"
-                                    StrokeThickness="0"
-                                    VerticalOptions="Center"
-                                    WidthRequest="44">
-
-                                    <Image
-                                        Aspect="AspectFit"
-                                        HeightRequest="30"
-                                        HorizontalOptions="Center"
-                                        Source="gaspumpsolidfull.png"
-                                        VerticalOptions="Center"
-                                        WidthRequest="30" />
-                                </Border>
-
-                                <VerticalStackLayout
-                                    Grid.Column="1"
-                                    Spacing="4"
-                                    VerticalOptions="Center">
-
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="12"
-                                        LineBreakMode="TailTruncation"
-                                        MaxLines="1"
-                                        Text="Abastecimento - Posto BR"
-                                        TextColor="#0F172A" />
-
-                                    <Label
-                                        FontSize="11"
-                                        Text="24/09/2026"
-                                        TextColor="#888888" />
-                                </VerticalStackLayout>
-
-                                <Label
-                                    Grid.Column="2"
-                                    FontFamily="PoppinsBold"
-                                    FontSize="12"
-                                    Text="- R$ 680,00"
-                                    TextColor="#F59E0B"
-                                    VerticalOptions="Center" />
-                            </Grid>
-
-                            <BoxView BackgroundColor="#E2E8F0" HeightRequest="1" />
-
-                            <Grid ColumnDefinitions="*,Auto">
-
-                                <Border
-                                    Padding="10,4"
-                                    BackgroundColor="#D1FAE5"
-                                    HorizontalOptions="Start"
-                                    StrokeShape="RoundRectangle 10"
-                                    StrokeThickness="0"
-                                    VerticalOptions="Center">
-
-                                    <Label
-                                        FontFamily="PoppinsBold"
-                                        FontSize="10"
-                                        Text="PAGO"
-                                        TextColor="#10B981" />
-                                </Border>
-
-                                <Button
-                                    Grid.Column="1"
-                                    Padding="14,0"
-                                    BackgroundColor="#E0F2FE"
-                                    CornerRadius="8"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="11"
-                                    HeightRequest="30"
-                                    Text="Ver nota"
-                                    TextColor="#2C63B1" />
-                            </Grid>
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!--  TRANSAÇÃO 3 - PEDÁGIO (PAGO)  -->
-                    <Border
-                        Padding="14"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 15"
-                        StrokeThickness="1">
-
-                        <VerticalStackLayout Spacing="12">
-
-                            <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="10">
-
-                                <Border
-                                    Grid.Column="0"
-                                    BackgroundColor="#FEE2E2"
-                                    HeightRequest="44"
-                                    StrokeShape="RoundRectangle 13"
-                                    StrokeThickness="0"
-                                    VerticalOptions="Center"
-                                    WidthRequest="44">
-
-                                    <Image
-                                        Aspect="AspectFit"
-                                        HeightRequest="30"
-                                        HorizontalOptions="Center"
-                                        Source="dollarsignsolidfull.png"
-                                        VerticalOptions="Center"
-                                        WidthRequest="30" />
-                                </Border>
-
-                                <VerticalStackLayout
-                                    Grid.Column="1"
-                                    Spacing="4"
-                                    VerticalOptions="Center">
-
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="12"
-                                        LineBreakMode="TailTruncation"
-                                        MaxLines="1"
-                                        Text="Pedágio - Via Dutra"
-                                        TextColor="#0F172A" />
-
-                                    <Label
-                                        FontSize="11"
-                                        Text="23/09/2026"
-                                        TextColor="#888888" />
-                                </VerticalStackLayout>
-
-                                <Label
-                                    Grid.Column="2"
-                                    FontFamily="PoppinsBold"
-                                    FontSize="12"
-                                    Text="- R$ 680,00"
-                                    TextColor="#EF4444"
-                                    VerticalOptions="Center" />
-                            </Grid>
-
-                            <BoxView BackgroundColor="#E2E8F0" HeightRequest="1" />
-
-                            <Grid ColumnDefinitions="*,Auto">
-
-                                <Border
-                                    Padding="10,4"
-                                    BackgroundColor="#D1FAE5"
-                                    HorizontalOptions="Start"
-                                    StrokeShape="RoundRectangle 10"
-                                    StrokeThickness="0"
-                                    VerticalOptions="Center">
-
-                                    <Label
-                                        FontFamily="PoppinsBold"
-                                        FontSize="10"
-                                        Text="PAGO"
-                                        TextColor="#10B981" />
-                                </Border>
-
-                                <Button
-                                    Grid.Column="1"
-                                    Padding="14,0"
-                                    BackgroundColor="#E0F2FE"
-                                    CornerRadius="8"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="11"
-                                    HeightRequest="30"
-                                    Text="Ver nota"
-                                    TextColor="#2C63B1" />
-                            </Grid>
-                        </VerticalStackLayout>
-                    </Border>
+                    <!--  ABA 3: PROJEÇÕES (SERÁ CONECTADA NA ETAPA 5.4)  -->
+                    <VerticalStackLayout x:Name="ConteudoProjecoes" IsVisible="False" Spacing="14">
+                        <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Projeções Futuras &amp; DRE" TextColor="#0F172A" />
+                        <Label Margin="0,16" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Previsão de fluxo e distribuição por categoria na Etapa 5.4." TextColor="#64748B" />
+                    </VerticalStackLayout>
 
                 </VerticalStackLayout>
-
-                <!--  ======================================  -->
-                <!--  CONTEÚDO: FINANCIAMENTOS  -->
-                <!--  ======================================  -->
-                <VerticalStackLayout
-                    x:Name="ConteudoFinanciamentos"
-                    Padding="16,20,16,25"
-                    IsVisible="False"
-                    Spacing="18">
-
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="20"
-                        Text="Contratos e Financiamentos Ativos"
-                        TextColor="#0F172A" />
-
-                    <!--  FINANCIAMENTO BAÚ  -->
-                    <Border
-                        Padding="14"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 18"
-                        StrokeThickness="1">
-
-                        <VerticalStackLayout Spacing="10">
-
-                            <Label
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="15"
-                                Text="🏦 Financiamento Baú"
-                                TextColor="#0F172A" />
-
-                            <Label
-                                FontFamily="PoppinsRegular"
-                                FontSize="13"
-                                Text="Total: R$ 26.100,00 (2x de R$ 13.050,00)"
-                                TextColor="#475569" />
-
-                            <Label
-                                FontFamily="PoppinsRegular"
-                                FontSize="13"
-                                Text="Quitação Antecipada: R$ 24.500,00 • Pendentes: 2"
-                                TextColor="#475569" />
-
-                            <VerticalStackLayout Spacing="10">
-                                <!--  Parcela 1  -->
-                                <Border
-                                    Padding="10"
-                                    BackgroundColor="#F8FAFC"
-                                    InputTransparent="False"
-                                    StrokeShape="RoundRectangle 12"
-                                    StrokeThickness="0">
-
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label
-                                            FontSize="12"
-                                            Text="Parcela 1/2 (2026-10-10)"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-
-                                        <Label
-                                            Grid.Column="1"
-                                            FontFamily="PoppinsBold"
-                                            FontSize="11"
-                                            Text="PENDENTE"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-                                    </Grid>
-
-                                </Border>
-
-                                <!--  Parcela 2  -->
-                                <Border
-                                    Padding="10"
-                                    BackgroundColor="#F8FAFC"
-                                    InputTransparent="False"
-                                    StrokeShape="RoundRectangle 12"
-                                    StrokeThickness="0">
-
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label
-                                            FontSize="12"
-                                            Text="Parcela 2/2 (2026-11-06)"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-
-                                        <Label
-                                            Grid.Column="1"
-                                            FontFamily="PoppinsBold"
-                                            FontSize="11"
-                                            Text="PENDENTE"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-                                    </Grid>
-
-                                </Border>
-
-                            </VerticalStackLayout>
-
-                        </VerticalStackLayout>
-
-                    </Border>
-
-                    <!--  FINANCIAMENTO CARRETA  -->
-                    <Border
-                        Padding="14"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 18"
-                        StrokeThickness="1">
-
-                        <VerticalStackLayout Spacing="10">
-
-                            <Label
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="15"
-                                Text="🏦 Financiamento Carreta (57x)"
-                                TextColor="#0F172A" />
-
-                            <Label
-                                FontFamily="PoppinsRegular"
-                                FontSize="13"
-                                Text="Total: R$ 33.912,42 (3x de R$ 11.304,14)"
-                                TextColor="#475569" />
-
-                            <Label
-                                FontFamily="PoppinsRegular"
-                                FontSize="13"
-                                Text="Quitação Antecipada: R$ 31.000,00 • Pendentes: 2"
-                                TextColor="#475569" />
-
-                            <VerticalStackLayout Spacing="10">
-
-                                <!--  Parcela 1  -->
-                                <Border
-                                    Padding="10"
-                                    BackgroundColor="#F8FAFC"
-                                    InputTransparent="False"
-                                    StrokeShape="RoundRectangle 12"
-                                    StrokeThickness="0">
-
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label
-                                            FontSize="12"
-                                            Text="Parcela 1/3 (2026-10-20)"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-
-                                        <Label
-                                            Grid.Column="1"
-                                            FontFamily="PoppinsBold"
-                                            FontSize="11"
-                                            Text="PENDENTE"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-                                    </Grid>
-                                </Border>
-
-                                <!--  Parcela 2  -->
-                                <Border
-                                    Padding="10"
-                                    BackgroundColor="#F8FAFC"
-                                    InputTransparent="False"
-                                    StrokeShape="RoundRectangle 12"
-                                    StrokeThickness="0">
-
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label
-                                            FontSize="12"
-                                            Text="Parcela 2/3 (2026-11-20)"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-
-                                        <Label
-                                            Grid.Column="1"
-                                            FontFamily="PoppinsBold"
-                                            FontSize="11"
-                                            Text="PENDENTE"
-                                            TextColor="#F97316"
-                                            VerticalOptions="Center" />
-                                    </Grid>
-
-                                </Border>
-
-                            </VerticalStackLayout>
-
-                        </VerticalStackLayout>
-                    </Border>
-                </VerticalStackLayout>
-
-                <!--  ======================================  -->
-                <!--  CONTEÚDO: PROJEÇÕES  -->
-                <!--  ======================================  -->
-                <VerticalStackLayout
-                    x:Name="ConteudoProjecoes"
-                    Padding="16,16,16,25"
-                    IsVisible="False"
-                    Spacing="18">
-
-                    <!--  PREVISÃO FUTURA  -->
-                    <Border
-                        Padding="16"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 18"
-                        StrokeThickness="1">
-
-                        <VerticalStackLayout Spacing="14">
-
-                            <Label
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="18"
-                                Text="Previsão Futura por Mês de Vencimento"
-                                TextColor="#0F172A" />
-
-                            <Label
-                                FontSize="14"
-                                Text="Previsão de parcelas de financiamentos e contas pendentes."
-                                TextColor="#64748B" />
-
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-
-                                <VerticalStackLayout Spacing="5">
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="14"
-                                        Text="Mês 2026-10"
-                                        TextColor="#0F172A" />
-
-                                    <Label
-                                        FontSize="13"
-                                        Text="Mov. pendente: -R$ 24.354,14"
-                                        TextColor="#64748B" />
-                                </VerticalStackLayout>
-
-                                <Label
-                                    Grid.Column="1"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="14"
-                                    Text="Proj.: -&#10;R$ 8.473,14"
-                                    TextColor="#EF4444"
-                                    VerticalOptions="Center" />
-                            </Grid>
-
-                            <BoxView BackgroundColor="#E2E8F0" HeightRequest="1" />
-
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-
-                                <VerticalStackLayout Spacing="5">
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="14"
-                                        Text="Mês 2026-11"
-                                        TextColor="#0F172A" />
-
-                                    <Label
-                                        FontSize="13"
-                                        Text="Mov. pendente: -R$ 24.354,14"
-                                        TextColor="#64748B" />
-                                </VerticalStackLayout>
-
-                                <Label
-                                    Grid.Column="1"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="14"
-                                    Text="Proj.: -&#10;R$ 32.827,28"
-                                    TextColor="#EF4444"
-                                    VerticalOptions="Center" />
-                            </Grid>
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!--  DISTRIBUIÇÃO POR CATEGORIA  -->
-                    <Border
-                        Padding="16"
-                        BackgroundColor="White"
-                        Stroke="#E2E8F0"
-                        StrokeShape="RoundRectangle 18"
-                        StrokeThickness="1">
-
-                        <VerticalStackLayout Spacing="16">
-
-                            <Label
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="18"
-                                Text="Distribuição de Despesas por Categoria"
-                                TextColor="#0F172A" />
-
-                            <!--  COMBUSTÍVEL  -->
-                            <VerticalStackLayout Spacing="7">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                    <Label
-                                        FontSize="14"
-                                        Text="Combustível"
-                                        TextColor="#334155" />
-
-                                    <Label
-                                        Grid.Column="1"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="13"
-                                        Text="R$ 3.769,00 (40%)"
-                                        TextColor="#0F172A" />
-                                </Grid>
-                                <ProgressBar Progress="0.40" ProgressColor="#1675F8" />
-                            </VerticalStackLayout>
-
-                            <!--  PEDÁGIO  -->
-                            <VerticalStackLayout Spacing="7">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                    <Label
-                                        FontSize="14"
-                                        Text="Pedágio"
-                                        TextColor="#334155" />
-
-                                    <Label
-                                        Grid.Column="1"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="13"
-                                        Text="R$ 142,50 (1%)"
-                                        TextColor="#0F172A" />
-                                </Grid>
-                                <ProgressBar Progress="0.01" ProgressColor="#1675F8" />
-                            </VerticalStackLayout>
-
-                            <!--  SALÁRIO MOTORISTA  -->
-                            <VerticalStackLayout Spacing="7">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                    <Label
-                                        FontSize="14"
-                                        Text="Salário Motorista"
-                                        TextColor="#334155" />
-
-                                    <Label
-                                        Grid.Column="1"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="13"
-                                        Text="R$ 0,00 (0%)"
-                                        TextColor="#0F172A" />
-                                </Grid>
-                                <ProgressBar Progress="0" ProgressColor="#1675F8" />
-                            </VerticalStackLayout>
-
-                            <!--  FINANCIAMENTO  -->
-                            <VerticalStackLayout Spacing="7">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                    <Label
-                                        FontSize="14"
-                                        Text="Financiamento"
-                                        TextColor="#334155" />
-
-                                    <Label
-                                        Grid.Column="1"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="13"
-                                        Text="R$ 0,00 (0%)"
-                                        TextColor="#0F172A" />
-                                </Grid>
-                                <ProgressBar Progress="0" ProgressColor="#1675F8" />
-                            </VerticalStackLayout>
-
-                            <!--  MANUTENÇÃO  -->
-                            <VerticalStackLayout Spacing="7">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                    <Label
-                                        FontSize="14"
-                                        Text="Manutenção"
-                                        TextColor="#334155" />
-
-                                    <Label
-                                        Grid.Column="1"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="13"
-                                        Text="R$ 5.607,50 (59%)"
-                                        TextColor="#0F172A" />
-                                </Grid>
-                                <ProgressBar Progress="0.59" ProgressColor="#1675F8" />
-                            </VerticalStackLayout>
-
-                        </VerticalStackLayout>
-                    </Border>
-                </VerticalStackLayout>
-
-            </Grid>
-        </ScrollView>
-
-        <!--  RODAPÉ ORIGINAL  -->
-        <Grid
-            Grid.Row="3"
-            Padding="14,15"
-            BackgroundColor="White"
-            ColumnDefinitions="*,Auto">
-
-            <Label
-                Grid.Column="0"
-                FontFamily="PoppinsMedium"
-                FontSize="14"
-                Text="Rota Atual: Ativa"
-                TextColor="#64748B"
-                VerticalOptions="Center" />
-
-            <Button
-                x:Name="BtnAcaoFinanceira"
-                Grid.Column="1"
-                Padding="12,0"
-                BackgroundColor="#2C63B1"
-                Clicked="OnAcaoFinanceiraClicked"
-                CornerRadius="10"
-                FontFamily="PoppinsSemiBold"
-                FontSize="14"
-                HeightRequest="42"
-                Text="+ NOVA DESPESA"
-                TextColor="White" />
-
+            </ScrollView>
+
+            <!--  FADE no topo  -->
+            <BoxView HeightRequest="16" InputTransparent="True" VerticalOptions="Start">
+                <BoxView.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Offset="0.0" Color="#F8F8F8" />
+                        <GradientStop Offset="1.0" Color="#00F8F8F8" />
+                    </LinearGradientBrush>
+                </BoxView.Background>
+            </BoxView>
         </Grid>
 
     </Grid>

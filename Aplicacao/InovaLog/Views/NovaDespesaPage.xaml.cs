@@ -1,12 +1,21 @@
+using InovaLog.ViewModels;
+
 namespace InovaLog.Views;
 
 public partial class NovaDespesaPag : ContentPage
 {
-    public NovaDespesaPag()
+    private readonly NovaMovimentacaoViewModel _viewModel;
+
+    public NovaDespesaPag(NovaMovimentacaoViewModel viewModel)
     {
         InitializeComponent();
+        _viewModel = viewModel;
+        BindingContext = _viewModel;
     }
 
-    //BOTÃO CANCELAR QUE VOLTA PARA RESUMO & EXTRATO
-    private async void OnCancelarClicked(object? sender, EventArgs e) {await Navigation.PopAsync();}
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _viewModel.InicializarAsync();
+    }
 }
