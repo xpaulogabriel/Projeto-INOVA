@@ -4,739 +4,252 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-    x:Name="PaginaMotoristas"
-    Title="Motoristas"
+    xmlns:vm="clr-namespace:InovaLog.ViewModels"
+    Title="Viagens"
     BackgroundColor="#F8F8F8"
-    NavigationPage.HasNavigationBar="False">
+    Shell.NavBarIsVisible="False">
 
     <ContentPage.Behaviors>
         <toolkit:StatusBarBehavior StatusBarColor="#2C63B1" StatusBarStyle="LightContent" />
     </ContentPage.Behaviors>
 
-    <Grid>
-        <!--  TELA PRINCIPAL  -->
-        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="0">
-
-            <!--  CABEÇALHO  -->
-            <Grid
-                Grid.Row="0"
-                Padding="20,8,15,8"
-                ColumnDefinitions="Auto,*"
-                ColumnSpacing="6"
-                HeightRequest="85">
-
-                <Grid.Background>
-                    <LinearGradientBrush StartPoint="1,0" EndPoint="1,1">
-                        <GradientStop Offset="0.0" Color="#2C63B1" />
-                        <GradientStop Offset="1.0" Color="#1EA1E8" />
-                    </LinearGradientBrush>
-                </Grid.Background>
-
-                <!--  BOTÃO HAMBÚRGUER  -->
-                <Grid
-                    x:Name="BtnMenuHamburguer"
-                    Grid.Column="0"
-                    BackgroundColor="Transparent"
-                    HeightRequest="44"
-                    VerticalOptions="Center"
-                    WidthRequest="44">
-
-                    <Grid.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnMenuClicked" />
-                    </Grid.GestureRecognizers>
-
-                    <VerticalStackLayout
-                        HorizontalOptions="Center"
-                        Spacing="5"
-                        VerticalOptions="Center">
-
-                        <BoxView
-                            BackgroundColor="White"
-                            CornerRadius="2"
-                            HeightRequest="3"
-                            WidthRequest="24" />
-                        <BoxView
-                            BackgroundColor="White"
-                            CornerRadius="2"
-                            HeightRequest="3"
-                            WidthRequest="24" />
-                        <BoxView
-                            BackgroundColor="White"
-                            CornerRadius="2"
-                            HeightRequest="3"
-                            WidthRequest="24" />
-                    </VerticalStackLayout>
-                </Grid>
-
-                <!--  TÍTULO  -->
-                <Label
-                    Grid.Column="1"
-                    FontFamily="PoppinsSemiBold"
-                    FontSize="22"
-                    Text="Motoristas"
-                    TextColor="White"
-                    VerticalOptions="Center" />
-            </Grid>
-
-            <!--  ABAS SUPERIORES  -->
-            <Grid
-                Grid.Row="1"
-                Padding="16,10"
-                BackgroundColor="#F8F8F8"
-                ColumnDefinitions="36,*,36"
-                ColumnSpacing="6">
-
-                <ImageButton
-                    x:Name="BtnAbaAnterior"
-                    Grid.Column="0"
-                    Padding="2"
-                    BackgroundColor="Transparent"
-                    Clicked="OnAbaAnteriorClicked"
-                    HeightRequest="42"
-                    Source="seta_esquerda.svg"
-                    VerticalOptions="Center" />
-
-                <Border
-                    Grid.Column="1"
-                    Padding="20,8"
-                    BackgroundColor="#1EA1E8"
-                    HorizontalOptions="Center"
-                    StrokeThickness="0"
-                    VerticalOptions="Center">
-
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="9999" />
-                    </Border.StrokeShape>
-
-                    <Label
-                        x:Name="TextoAbaSelecionada"
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="16"
-                        HorizontalTextAlignment="Center"
-                        Text="Viagens"
-                        TextColor="White"
-                        VerticalTextAlignment="Center" />
-                </Border>
-
-                <ImageButton
-                    x:Name="BtnProximaAba"
-                    Grid.Column="2"
-                    Padding="2"
-                    BackgroundColor="Transparent"
-                    Clicked="OnProximaAbaClicked"
-                    HeightRequest="42"
-                    Source="seta_direita.svg"
-                    VerticalOptions="Center" />
-            </Grid>
-
-            <!--  CONTEÚDO + FADE NO TOPO  -->
-            <Grid Grid.Row="2">
-
-                <ScrollView>
-                    <VerticalStackLayout Padding="16,16,16,24" Spacing="16">
-
-                        <!--  TÍTULO E NOVA VIAGEM  -->
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-
-                            <Label
-                                x:Name="TituloSecao"
-                                Grid.Column="0"
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="19"
-                                Text="Todas as Viagens"
-                                TextColor="#0F172A"
-                                VerticalOptions="Center" />
-
-                            <Button
-                                Grid.Column="1"
-                                Padding="14,0"
-                                BackgroundColor="#2C63B1"
-                                Clicked="OnNovaViagemClicked"
-                                CornerRadius="12"
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="12"
-                                HeightRequest="40"
-                                Text="+ NOVA VIAGEM"
-                                TextColor="White"
-                                VerticalOptions="Center" />
-                        </Grid>
-
-                        <!--  CARD DE RETORNO VAZIO  -->
-                        <Border
-                            x:Name="CardRetorno"
-                            Padding="16"
-                            BackgroundColor="White"
-                            IsVisible="False"
-                            Stroke="#E2E8F0"
-                            StrokeThickness="1">
-
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="16" />
-                            </Border.StrokeShape>
-
-                            <Border.Shadow>
-                                <Shadow
-                                    Brush="Black"
-                                    Opacity="0.06"
-                                    Radius="3"
-                                    Offset="0,1" />
-                            </Border.Shadow>
-
-                            <VerticalStackLayout Spacing="12">
-
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <VerticalStackLayout Grid.Column="0" Spacing="3">
-                                        <Label
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="18"
-                                            Text="Retorno Vazio"
-                                            TextColor="#0F172A" />
-                                        <Label
-                                            FontFamily="PoppinsRegular"
-                                            FontSize="14"
-                                            Text="Oportunidade de retorno"
-                                            TextColor="#475569" />
-                                    </VerticalStackLayout>
-
-                                    <Border
-                                        Grid.Column="1"
-                                        Padding="10,5"
-                                        BackgroundColor="#FFEDD5"
-                                        StrokeThickness="0"
-                                        VerticalOptions="Start">
-
-                                        <Border.StrokeShape>
-                                            <RoundRectangle CornerRadius="8" />
-                                        </Border.StrokeShape>
-
-                                        <Label
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="12"
-                                            Text="Retorno"
-                                            TextColor="#C2410C" />
-                                    </Border>
-                                </Grid>
-
-                                <Label
-                                    FontFamily="PoppinsRegular"
-                                    FontSize="13"
-                                    Text="Verifique a disponibilidade de carga para o trajeto de volta."
-                                    TextColor="#64748B" />
-
-                                <Button
-                                    BackgroundColor="White"
-                                    BorderColor="#1D61D2"
-                                    BorderWidth="1"
-                                    Clicked="OnLancarGastoClicked"
-                                    CornerRadius="12"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="14"
-                                    HeightRequest="48"
-                                    Text="+ Lançar Gasto/Notinha"
-                                    TextColor="#1D61D2" />
-
-                            </VerticalStackLayout>
-                        </Border>
-
-                        <!--  CARD DA VIAGEM EM ANDAMENTO  -->
-                        <Border
-                            x:Name="CardViagem"
-                            Padding="16"
-                            BackgroundColor="White"
-                            IsVisible="False"
-                            Stroke="#E2E8F0"
-                            StrokeThickness="1">
-
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="16" />
-                            </Border.StrokeShape>
-
-                            <Border.Shadow>
-                                <Shadow
-                                    Brush="Black"
-                                    Opacity="0.06"
-                                    Radius="3"
-                                    Offset="0,1" />
-                            </Border.Shadow>
-
-                            <VerticalStackLayout Spacing="14">
-
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <VerticalStackLayout Grid.Column="0" Spacing="3">
-                                        <Label
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="18"
-                                            Text="VG-1300 — IDA"
-                                            TextColor="#0F172A" />
-                                        <Label
-                                            FontFamily="PoppinsRegular"
-                                            FontSize="14"
-                                            Text="Viagem de ida"
-                                            TextColor="#475569" />
-                                    </VerticalStackLayout>
-
-                                    <Border
-                                        x:Name="StatusViagem"
-                                        Grid.Column="1"
-                                        Padding="10,5"
-                                        BackgroundColor="#FEF3C7"
-                                        StrokeThickness="0"
-                                        VerticalOptions="Start">
-
-                                        <Border.StrokeShape>
-                                            <RoundRectangle CornerRadius="8" />
-                                        </Border.StrokeShape>
-
-                                        <Label
-                                            x:Name="TextoStatus"
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="12"
-                                            Text="Em andamento"
-                                            TextColor="#B45309" />
-                                    </Border>
-                                </Grid>
-
-                                <BoxView HeightRequest="1" Color="#E2E8F0" />
-
-                                <!--  ROTA  -->
-                                <VerticalStackLayout Spacing="4">
-                                    <Label
-                                        CharacterSpacing="0.55"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="11"
-                                        Text="ROTA"
-                                        TextColor="#64748B" />
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="15"
-                                        Text="Sete Lagoas - MG → Santana - BA"
-                                        TextColor="#0F172A" />
-                                    <Label
-                                        FontFamily="PoppinsRegular"
-                                        FontSize="13"
-                                        Text="980 KM est."
-                                        TextColor="#64748B" />
-                                </VerticalStackLayout>
-
-                                <!--  VEÍCULO  -->
-                                <VerticalStackLayout Spacing="4">
-                                    <Label
-                                        CharacterSpacing="0.55"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="11"
-                                        Text="VEÍCULO"
-                                        TextColor="#64748B" />
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="15"
-                                        Text="INV-2026 - FH 540 6x4"
-                                        TextColor="#0F172A" />
-                                    <Label
-                                        FontFamily="PoppinsRegular"
-                                        FontSize="13"
-                                        Text="Carlos Silva (Motorista)"
-                                        TextColor="#64748B" />
-                                </VerticalStackLayout>
-
-                                <!--  HODÔMETRO  -->
-                                <Border
-                                    Padding="12"
-                                    BackgroundColor="#F8FAFC"
-                                    StrokeThickness="0">
-
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="12" />
-                                    </Border.StrokeShape>
-
-                                    <VerticalStackLayout Spacing="6">
-                                        <Label
-                                            CharacterSpacing="0.55"
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="11"
-                                            Text="HODÔMETRO"
-                                            TextColor="#64748B" />
-                                        <Label
-                                            FontFamily="PoppinsRegular"
-                                            FontSize="13"
-                                            Text="Inicial: 157000 KM"
-                                            TextColor="#64748B" />
-                                        <Label
-                                            FontFamily="PoppinsRegular"
-                                            FontSize="13"
-                                            Text="Final: 158000 KM"
-                                            TextColor="#64748B" />
-                                        <Label
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="14"
-                                            Text="Rodados: 1000 KM"
-                                            TextColor="#1D61D2" />
-                                    </VerticalStackLayout>
-                                </Border>
-
-                                <!--  AÇÕES  -->
-                                <VerticalStackLayout Spacing="8">
-                                    <Button
-                                        x:Name="BotaoGasto"
-                                        BackgroundColor="White"
-                                        BorderColor="#1D61D2"
-                                        BorderWidth="1"
-                                        Clicked="OnLancarGastoClicked"
-                                        CornerRadius="12"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="14"
-                                        HeightRequest="48"
-                                        Text="+ Lançar Gasto/Notinha"
-                                        TextColor="#1D61D2" />
-
-                                    <Button
-                                        x:Name="BotaoFinalizar"
-                                        BackgroundColor="#1D61D2"
-                                        Clicked="OnFinalizarViagemClicked"
-                                        CornerRadius="12"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="15"
-                                        HeightRequest="48"
-                                        Text="Finalizar Viagem"
-                                        TextColor="White" />
-                                </VerticalStackLayout>
-                            </VerticalStackLayout>
-                        </Border>
-
-                        <!--  CARD DE VIAGEM CONCLUÍDA  -->
-                        <Border
-                            x:Name="CardViagemConcluida"
-                            Padding="16"
-                            BackgroundColor="White"
-                            IsVisible="False"
-                            Stroke="#E2E8F0"
-                            StrokeThickness="1">
-
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="16" />
-                            </Border.StrokeShape>
-
-                            <Border.Shadow>
-                                <Shadow
-                                    Brush="Black"
-                                    Opacity="0.06"
-                                    Radius="3"
-                                    Offset="0,1" />
-                            </Border.Shadow>
-
-                            <VerticalStackLayout Spacing="14">
-
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <VerticalStackLayout Grid.Column="0" Spacing="3">
-                                        <Label
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="18"
-                                            Text="VG-1299 — IDA"
-                                            TextColor="#0F172A" />
-                                        <Label
-                                            FontFamily="PoppinsRegular"
-                                            FontSize="14"
-                                            Text="Viagem concluída"
-                                            TextColor="#475569" />
-                                    </VerticalStackLayout>
-
-                                    <Border
-                                        Grid.Column="1"
-                                        Padding="10,5"
-                                        BackgroundColor="#D1FAE5"
-                                        StrokeThickness="0"
-                                        VerticalOptions="Start">
-
-                                        <Border.StrokeShape>
-                                            <RoundRectangle CornerRadius="8" />
-                                        </Border.StrokeShape>
-
-                                        <Label
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="12"
-                                            Text="Concluída"
-                                            TextColor="#047857" />
-                                    </Border>
-                                </Grid>
-
-                                <BoxView HeightRequest="1" Color="#E2E8F0" />
-
-                                <VerticalStackLayout Spacing="4">
-                                    <Label
-                                        CharacterSpacing="0.55"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="11"
-                                        Text="ROTA"
-                                        TextColor="#64748B" />
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="15"
-                                        Text="Sete Lagoas - MG → Santana - BA"
-                                        TextColor="#0F172A" />
-                                    <Label
-                                        FontFamily="PoppinsRegular"
-                                        FontSize="13"
-                                        Text="980 KM est."
-                                        TextColor="#64748B" />
-                                </VerticalStackLayout>
-
-                                <VerticalStackLayout Spacing="4">
-                                    <Label
-                                        CharacterSpacing="0.55"
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="11"
-                                        Text="VEÍCULO"
-                                        TextColor="#64748B" />
-                                    <Label
-                                        FontFamily="PoppinsSemiBold"
-                                        FontSize="15"
-                                        Text="INV-2026 - FH 540 6x4"
-                                        TextColor="#0F172A" />
-                                    <Label
-                                        FontFamily="PoppinsRegular"
-                                        FontSize="13"
-                                        Text="Carlos Silva (Motorista)"
-                                        TextColor="#64748B" />
-                                </VerticalStackLayout>
-
-                                <Border
-                                    Padding="12"
-                                    BackgroundColor="#F8FAFC"
-                                    StrokeThickness="0">
-
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="12" />
-                                    </Border.StrokeShape>
-
-                                    <VerticalStackLayout Spacing="6">
-                                        <Label
-                                            CharacterSpacing="0.55"
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="11"
-                                            Text="HODÔMETRO"
-                                            TextColor="#64748B" />
-                                        <Label
-                                            FontFamily="PoppinsRegular"
-                                            FontSize="13"
-                                            Text="Inicial: 157000 KM"
-                                            TextColor="#64748B" />
-                                        <Label
-                                            FontFamily="PoppinsRegular"
-                                            FontSize="13"
-                                            Text="Final: 158000 KM"
-                                            TextColor="#64748B" />
-                                        <Label
-                                            FontFamily="PoppinsSemiBold"
-                                            FontSize="14"
-                                            Text="Rodados: 1000 KM"
-                                            TextColor="#1D61D2" />
-                                    </VerticalStackLayout>
-                                </Border>
-
-                                <Button
-                                    BackgroundColor="White"
-                                    BorderColor="#1D61D2"
-                                    BorderWidth="1"
-                                    Clicked="OnLancarGastoClicked"
-                                    CornerRadius="12"
-                                    FontFamily="PoppinsSemiBold"
-                                    FontSize="14"
-                                    HeightRequest="48"
-                                    Text="+ Lançar Gasto/Notinha"
-                                    TextColor="#1D61D2" />
-
-                            </VerticalStackLayout>
-                        </Border>
-
-                    </VerticalStackLayout>
-                </ScrollView>
-
-                <!--  FADE no topo (mesma cor do fundo da tela)  -->
-                <BoxView
-                    HeightRequest="16"
-                    InputTransparent="True"
-                    VerticalOptions="Start">
-                    <BoxView.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Offset="0.0" Color="#F8F8F8" />
-                            <GradientStop Offset="1.0" Color="#00F8F8F8" />
-                        </LinearGradientBrush>
-                    </BoxView.Background>
-                </BoxView>
-
-            </Grid>
+    <Grid RowDefinitions="85,65,*" RowSpacing="0">
+
+        <!--  CABEÇALHO  -->
+        <Grid Grid.Row="0" Padding="20,8,15,8" HeightRequest="85">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="1,0" EndPoint="1,1">
+                    <GradientStop Offset="0.0" Color="#2C63B1" />
+                    <GradientStop Offset="1.0" Color="#1EA1E8" />
+                </LinearGradientBrush>
+            </Grid.Background>
+
+            <Label FontFamily="PoppinsSemiBold" FontSize="22" Text="Viagens" TextColor="White" VerticalOptions="Center" />
         </Grid>
 
-        <!--  ======================================  -->
-        <!--  MENU LATERAL (por cima da tela)  -->
-        <!--  ======================================  -->
-        <Grid x:Name="OverlayMenu" IsVisible="False">
+        <!--  ABAS EM PÍLULA (MESMO PADRÃO DA FROTA)  -->
+        <Grid Grid.Row="1" Padding="10,8" BackgroundColor="#F8F8F8" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Border x:Name="AbaAndamento" Grid.Column="0" Padding="3,5" BackgroundColor="#1675F8" StrokeShape="RoundRectangle 18" StrokeThickness="0" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnAndamentoTapped" />
+                </Border.GestureRecognizers>
+                <Label FontFamily="PoppinsSemiBold" FontSize="12" HorizontalTextAlignment="Center" Text="Em Andamento" TextColor="White" VerticalTextAlignment="Center" />
+            </Border>
 
-            <!--  FUNDO ESCURO (toque fecha o menu)  -->
-            <BoxView
-                x:Name="FundoMenu"
-                BackgroundColor="Black"
-                Opacity="0">
-                <BoxView.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnFecharMenuTapped" />
-                </BoxView.GestureRecognizers>
-            </BoxView>
+            <Border x:Name="AbaConcluidas" Grid.Column="1" Padding="3,5" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" StrokeThickness="1" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnConcluidasTapped" />
+                </Border.GestureRecognizers>
+                <Label FontFamily="PoppinsMedium" FontSize="12" HorizontalTextAlignment="Center" Text="Concluídas" TextColor="#64748B" VerticalTextAlignment="Center" />
+            </Border>
 
-            <!--  PAINEL  -->
-            <Grid
-                x:Name="PainelMenu"
-                BackgroundColor="White"
-                HorizontalOptions="Start"
-                RowDefinitions="Auto,*"
-                RowSpacing="0"
-                WidthRequest="280">
+            <Border x:Name="AbaDespesas" Grid.Column="2" Padding="3,5" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" StrokeThickness="1" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnDespesasTapped" />
+                </Border.GestureRecognizers>
+                <Label FontFamily="PoppinsMedium" FontSize="12" HorizontalTextAlignment="Center" Text="Despesas" TextColor="#64748B" VerticalTextAlignment="Center" />
+            </Border>
+        </Grid>
 
-                <!--  TOPO DO MENU  -->
-                <Grid
-                    Grid.Row="0"
-                    Padding="20,8,15,8"
-                    ColumnDefinitions="*,Auto"
-                    HeightRequest="85">
+        <!--  CONTEÚDO  -->
+        <Grid Grid.Row="2">
+            <ScrollView>
+                <VerticalStackLayout Padding="16,16,16,24" Spacing="16">
 
-                    <Grid.Background>
-                        <LinearGradientBrush StartPoint="1,0" EndPoint="1,1">
-                            <GradientStop Offset="0.0" Color="#2C63B1" />
-                            <GradientStop Offset="1.0" Color="#1EA1E8" />
-                        </LinearGradientBrush>
-                    </Grid.Background>
+                    <ActivityIndicator Color="#1D61D2" IsRunning="{Binding Carregando}" IsVisible="{Binding Carregando}" />
 
-                    <Label
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="20"
-                        Text="Menu"
-                        TextColor="White"
-                        VerticalOptions="Center" />
+                    <!--  ABA 1: EM ANDAMENTO  -->
+                    <VerticalStackLayout x:Name="ConteudoAndamento" Spacing="14">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Viagens Ativas" TextColor="#0F172A" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaViagemClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA VIAGEM" TextColor="White" VerticalOptions="Center" />
+                        </Grid>
 
-                    <Label
-                        Grid.Column="1"
-                        FontFamily="PoppinsSemiBold"
-                        FontSize="22"
-                        Text="✕"
-                        TextColor="White"
-                        VerticalOptions="Center">
-                        <Label.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnFecharMenuTapped" />
-                        </Label.GestureRecognizers>
-                    </Label>
-                </Grid>
+                        <Border Padding="12,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                            <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="13" HeightRequest="40" Placeholder="Buscar rota, placa ou motorista..." PlaceholderColor="#94A3B8" Text="{Binding BuscaViagem}" TextColor="#0F172A" />
+                        </Border>
 
-                <!--  ITENS  -->
-                <VerticalStackLayout
-                    Grid.Row="1"
-                    Padding="12,16"
-                    Spacing="6">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding ViagensEmAndamento}" Spacing="14">
+                            <BindableLayout.EmptyView>
+                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhuma viagem em andamento." TextColor="#64748B" />
+                            </BindableLayout.EmptyView>
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ViagemItem">
+                                    <Border Padding="16" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" StrokeThickness="1">
+                                        <Border.Shadow>
+                                            <Shadow Brush="Black" Opacity="0.06" Radius="3" Offset="0,1" />
+                                        </Border.Shadow>
+                                        <VerticalStackLayout Spacing="12">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                    <Label FontFamily="PoppinsBold" FontSize="15" Text="{Binding CodigoTipo}" TextColor="#0F172A" />
+                                                    <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding SubtituloTipo}" TextColor="#64748B" />
+                                                </VerticalStackLayout>
+                                                <Border Grid.Column="1" Padding="10,4" BackgroundColor="{Binding CorFundoStatus}" StrokeShape="RoundRectangle 8" StrokeThickness="0" VerticalOptions="Start">
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="{Binding StatusTexto}" TextColor="{Binding CorTextoStatus}" />
+                                                </Border>
+                                            </Grid>
 
-                    <!--  MINHAS VIAGENS  -->
-                    <Border
-                        x:Name="ItemMinhasViagens"
-                        Padding="14,12"
-                        BackgroundColor="#EAF2FF"
-                        StrokeThickness="0">
+                                            <BoxView HeightRequest="1" Color="#E2E8F0" />
 
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="12" />
-                        </Border.StrokeShape>
+                                            <VerticalStackLayout Spacing="3">
+                                                <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="ROTA" TextColor="#64748B" />
+                                                <Label FontFamily="PoppinsBold" FontSize="15" IsVisible="{Binding TemRotaNome}" Text="{Binding RotaNome}" TextColor="#0F172A" />
+                                                <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding RotaTrajeto}" TextColor="#334155" />
+                                                <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding DistanciaEstimadaTexto}" TextColor="#64748B" />
+                                            </VerticalStackLayout>
 
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnMenuMinhasViagensTapped" />
-                        </Border.GestureRecognizers>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="VEÍCULO &amp; MOTORISTA" TextColor="#64748B" />
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding VeiculoTexto}" TextColor="#0F172A" />
+                                                    <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding MotoristaTexto}" TextColor="#475569" />
+                                                </VerticalStackLayout>
+                                                <VerticalStackLayout Grid.Column="1" HorizontalOptions="End" VerticalOptions="Center">
+                                                    <Label FontFamily="PoppinsRegular" FontSize="11" HorizontalTextAlignment="End" Text="Despesas" TextColor="#64748B" />
+                                                    <Label FontFamily="PoppinsBold" FontSize="14" HorizontalTextAlignment="End" Text="{Binding TotalDespesasTexto}" TextColor="#EF4444" />
+                                                </VerticalStackLayout>
+                                            </Grid>
 
-                        <HorizontalStackLayout Spacing="14">
-                            <Image
-                                HeightRequest="22"
-                                Source="icone_viagens.png"
-                                VerticalOptions="Center"
-                                WidthRequest="22">
-                                <Image.Behaviors>
-                                    <toolkit:IconTintColorBehavior TintColor="#1D61D2" />
-                                </Image.Behaviors>
-                            </Image>
+                                            <Border Padding="10" BackgroundColor="#F8FAFC" StrokeShape="RoundRectangle 10" StrokeThickness="0">
+                                                <Label FontFamily="PoppinsMedium" FontSize="12" Text="{Binding HodometroInicialTexto}" TextColor="#334155" />
+                                            </Border>
 
-                            <Label
-                                FontFamily="PoppinsSemiBold"
-                                FontSize="15"
-                                Text="Minhas Viagens"
-                                TextColor="#1D61D2"
-                                VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                    </Border>
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                <Button Grid.Column="0" BackgroundColor="White" BorderColor="#1D61D2" BorderWidth="1" Clicked="OnLancarGastoClicked" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="42" Text="+ Lançar Despesa" TextColor="#1D61D2" />
+                                                <Button Grid.Column="1" BackgroundColor="#1D61D2" Clicked="OnFinalizarViagemClicked" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="42" Text="✓ Finalizar" TextColor="White" />
+                                            </Grid>
 
-                    <!--  GASTO DE ESTRADA  -->
-                    <Border
-                        x:Name="ItemGastoEstrada"
-                        Padding="14,12"
-                        BackgroundColor="Transparent"
-                        StrokeThickness="0">
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Button Padding="12,0" BackgroundColor="#F1F5F9" Clicked="OnInspecionarViagemClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Inspecionar" TextColor="#334155" />
+                                                <Button Padding="12,0" BackgroundColor="#E0F2FE" Clicked="OnEditarViagemClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Editar" TextColor="#2C63B1" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirViagemClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Excluir" TextColor="#DC2626" />
+                                            </HorizontalStackLayout>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
 
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="12" />
-                        </Border.StrokeShape>
+                    <!--  ABA 2: CONCLUÍDAS  -->
+                    <VerticalStackLayout x:Name="ConteudoConcluidas" IsVisible="False" Spacing="14">
+                        <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Histórico de Viagens" TextColor="#0F172A" />
 
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnMenuGastoEstradaTapped" />
-                        </Border.GestureRecognizers>
+                        <Border Padding="12,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" StrokeThickness="1">
+                            <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="13" HeightRequest="40" Placeholder="Buscar rota, placa ou motorista..." PlaceholderColor="#94A3B8" Text="{Binding BuscaViagem}" TextColor="#0F172A" />
+                        </Border>
 
-                        <HorizontalStackLayout Spacing="14">
-                            <Image
-                                HeightRequest="22"
-                                Source="icone_gasto.png"
-                                VerticalOptions="Center"
-                                WidthRequest="22">
-                                <Image.Behaviors>
-                                    <toolkit:IconTintColorBehavior TintColor="#64748B" />
-                                </Image.Behaviors>
-                            </Image>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding ViagensConcluidas}" Spacing="14">
+                            <BindableLayout.EmptyView>
+                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhuma viagem concluída ainda." TextColor="#64748B" />
+                            </BindableLayout.EmptyView>
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ViagemItem">
+                                    <Border Padding="16" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" StrokeThickness="1">
+                                        <Border.Shadow>
+                                            <Shadow Brush="Black" Opacity="0.06" Radius="3" Offset="0,1" />
+                                        </Border.Shadow>
+                                        <VerticalStackLayout Spacing="10">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                    <Label FontFamily="PoppinsBold" FontSize="15" Text="{Binding CodigoTipo}" TextColor="#0F172A" />
+                                                    <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding DataTexto}" TextColor="#64748B" />
+                                                </VerticalStackLayout>
+                                                <Border Grid.Column="1" Padding="10,4" BackgroundColor="{Binding CorFundoStatus}" StrokeShape="RoundRectangle 8" StrokeThickness="0" VerticalOptions="Start">
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="11" Text="{Binding StatusTexto}" TextColor="{Binding CorTextoStatus}" />
+                                                </Border>
+                                            </Grid>
 
-                            <Label
-                                FontFamily="PoppinsRegular"
-                                FontSize="15"
-                                Text="Gasto de Estrada"
-                                TextColor="#334155"
-                                VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                    </Border>
+                                            <Label FontFamily="PoppinsSemiBold" FontSize="14" Text="{Binding RotaTrajeto}" TextColor="#334155" />
+                                            <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding VeiculoTexto}" TextColor="#64748B" />
 
-                    <!--  NOVA VIAGEM  -->
-                    <Border
-                        x:Name="ItemNovaViagem"
-                        Padding="14,12"
-                        BackgroundColor="Transparent"
-                        StrokeThickness="0">
+                                            <Border Padding="10" BackgroundColor="#F8FAFC" StrokeShape="RoundRectangle 10" StrokeThickness="0">
+                                                <VerticalStackLayout Spacing="3">
+                                                    <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding HodometroInicialTexto}" TextColor="#64748B" />
+                                                    <Label FontFamily="PoppinsRegular" FontSize="12" IsVisible="{Binding TemHodometroFinal}" Text="{Binding HodometroFinalTexto}" TextColor="#64748B" />
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding RodadosTexto}" TextColor="#1D61D2" />
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="12" TextColor="#EF4444">
+                                                        <Label.FormattedText>
+                                                            <FormattedString>
+                                                                <Span Text="Despesas registradas: " TextColor="#64748B" />
+                                                                <Span Text="{Binding TotalDespesasTexto}" />
+                                                            </FormattedString>
+                                                        </Label.FormattedText>
+                                                    </Label>
+                                                </VerticalStackLayout>
+                                            </Border>
 
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="12" />
-                        </Border.StrokeShape>
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Button Padding="12,0" BackgroundColor="#F1F5F9" Clicked="OnInspecionarViagemClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Inspecionar" TextColor="#334155" />
+                                                <Button Padding="12,0" BackgroundColor="#E0F2FE" Clicked="OnLancarGastoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="+ Despesa" TextColor="#2C63B1" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirViagemClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" Text="Excluir" TextColor="#DC2626" />
+                                            </HorizontalStackLayout>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
 
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnMenuNovaViagemTapped" />
-                        </Border.GestureRecognizers>
+                        <Button BackgroundColor="#E0F2FE" Command="{Binding CarregarMaisConcluidasCommand}" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="40" IsVisible="{Binding TemMaisConcluidas}" Text="Carregar mais viagens" TextColor="#2C63B1" />
+                    </VerticalStackLayout>
 
-                        <HorizontalStackLayout Spacing="14">
-                            <Image
-                                HeightRequest="22"
-                                Source="icone_nova_viagem.png"
-                                VerticalOptions="Center"
-                                WidthRequest="22">
-                                <Image.Behaviors>
-                                    <toolkit:IconTintColorBehavior TintColor="#64748B" />
-                                </Image.Behaviors>
-                            </Image>
+                    <!--  ABA 3: DESPESAS DE ESTRADA  -->
+                    <!--  ABA 3: DESPESAS DE ESTRADA  -->
+                    <VerticalStackLayout x:Name="ConteudoDespesas" IsVisible="False" Spacing="14">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Despesas por Viagem" TextColor="#0F172A" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaDespesaClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA DESPESA" TextColor="White" VerticalOptions="Center" />
+                        </Grid>
 
-                            <Label
-                                FontFamily="PoppinsRegular"
-                                FontSize="15"
-                                Text="Nova Viagem"
-                                TextColor="#334155"
-                                VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                    </Border>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding GruposDespesas}" Spacing="12">
+                            <BindableLayout.EmptyView>
+                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhuma despesa vinculada a viagens." TextColor="#64748B" />
+                            </BindableLayout.EmptyView>
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:GrupoDespesaViagemItem">
+                                    <Border Padding="16" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" StrokeThickness="1">
+                                        <VerticalStackLayout Spacing="8">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                    <Label FontFamily="PoppinsBold" FontSize="16" Text="{Binding CodigoViagem}" TextColor="#0F172A" />
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding Trajeto}" TextColor="#334155" />
+                                                </VerticalStackLayout>
+                                                <Label Grid.Column="1" FontFamily="PoppinsBold" FontSize="16" Text="{Binding TotalTexto}" TextColor="#EF4444" VerticalOptions="Start" />
+                                            </Grid>
+
+                                            <Label FontFamily="PoppinsRegular" FontSize="12" TextColor="#64748B">
+                                                <Label.FormattedText>
+                                                    <FormattedString>
+                                                        <Span FontFamily="PoppinsSemiBold" Text="{Binding VeiculoTexto}" TextColor="#475569" />
+                                                        <Span Text=" • " />
+                                                        <Span Text="{Binding QuantidadeTexto}" />
+                                                    </FormattedString>
+                                                </Label.FormattedText>
+                                            </Label>
+
+                                            <Label FontFamily="PoppinsMedium" FontSize="12" Text="{Binding ResumoStatusTexto}" TextColor="#475569" />
+
+                                            <Button Margin="0,4,0,0" BackgroundColor="#E0F2FE" Clicked="OnAbrirExtratoClicked" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="38" Text="Ver Extrato da Viagem" TextColor="#2C63B1" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
 
                 </VerticalStackLayout>
-            </Grid>
+            </ScrollView>
+
+            <!--  FADE no topo  -->
+            <BoxView HeightRequest="16" InputTransparent="True" VerticalOptions="Start">
+                <BoxView.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Offset="0.0" Color="#F8F8F8" />
+                        <GradientStop Offset="1.0" Color="#00F8F8F8" />
+                    </LinearGradientBrush>
+                </BoxView.Background>
+            </BoxView>
         </Grid>
 
     </Grid>

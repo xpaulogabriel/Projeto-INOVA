@@ -1,203 +1,107 @@
-using Microsoft.Maui.Controls;
-using Microsoft.Maui.Graphics;
+using InovaLog.ViewModels;
 
 namespace InovaLog.Views;
 
 public partial class MotoristasPage : ContentPage
 {
-    private int _abaSelecionada;
-    private bool _viagemConcluida;
+    private readonly MotoristasViewModel _viewModel;
 
-    private const double LarguraMenu = 280;
-    private bool _animandoMenu;
-
-    private readonly string[] _titulosAbas =
-    {
-        "Viagens",
-        "Em Andamento",
-        "Concluídas",
-        "Retornos Vazios"
-    };
-
-    public MotoristasPage()
+    public MotoristasPage(MotoristasViewModel viewModel)
     {
         InitializeComponent();
-        AtualizarAba(0);
+        _viewModel = viewModel;
+        BindingContext = _viewModel;
     }
 
-    // ======================================
-    // ABAS SUPERIORES
-    // ======================================
-    private void OnAbaAnteriorClicked(object sender, EventArgs e)
+    protected override async void OnAppearing()
     {
-        if (_abaSelecionada > 0)
-            AtualizarAba(_abaSelecionada - 1);
+        base.OnAppearing();
+        await _viewModel.CarregarDadosAsync();
     }
 
-    private void OnProximaAbaClicked(object sender, EventArgs e)
+    private void OnAndamentoTapped(object? sender, TappedEventArgs e) => MostrarAba(0);
+    private void OnConcluidasTapped(object? sender, TappedEventArgs e) => MostrarAba(1);
+    private void OnDespesasTapped(object? sender, TappedEventArgs e) => MostrarAba(2);
+
+    private void MostrarAba(int aba)
     {
-        if (_abaSelecionada < _titulosAbas.Length - 1)
-            AtualizarAba(_abaSelecionada + 1);
+        ConteudoAndamento.IsVisible = aba == 0;
+        ConteudoConcluidas.IsVisible = aba == 1;
+        ConteudoDespesas.IsVisible = aba == 2;
+
+        ConfigurarAba(AbaAndamento, aba == 0);
+        ConfigurarAba(AbaConcluidas, aba == 1);
+        ConfigurarAba(AbaDespesas, aba == 2);
     }
 
-    private void AtualizarAba(int indice)
+    private static void ConfigurarAba(Border aba, bool selecionada)
     {
-        if (indice < 0 || indice >= _titulosAbas.Length)
-            return;
+        aba.BackgroundColor = selecionada ? Color.FromArgb("#1675F8") : Colors.White;
+        aba.Stroke = selecionada ? Colors.Transparent : Color.FromArgb("#E2E8F0");
 
-        _abaSelecionada = indice;
-
-        TextoAbaSelecionada.Text = _titulosAbas[indice];
-        TituloSecao.Text = indice == 0 ? "Todas as Viagens" : _titulosAbas[indice];
-
-        BtnAbaAnterior.IsEnabled = indice > 0;
-        BtnAbaAnterior.Opacity = indice > 0 ? 1 : 0.3;
-
-        BtnProximaAba.IsEnabled = indice < _titulosAbas.Length - 1;
-        BtnProximaAba.Opacity = indice < _titulosAbas.Length - 1 ? 1 : 0.3;
-
-        CardRetorno.IsVisible = indice == 0 || indice == 3;
-        CardViagem.IsVisible = indice == 0 || indice == 1;
-        CardViagemConcluida.IsVisible = indice == 0 || indice == 2;
-
-        AtualizarStatusViagem();
-    }
-
-    private void AtualizarStatusViagem()
-    {
-        if (_viagemConcluida)
+        if (aba.Content is Label texto)
         {
-            TextoStatus.Text = "Concluída";
-            StatusViagem.BackgroundColor = Color.FromArgb("#DCFCE7");
-            TextoStatus.TextColor = Color.FromArgb("#166534");
-
-            BotaoGasto.IsVisible = true;
-            BotaoFinalizar.IsVisible = false;
-        }
-        else
-        {
-            TextoStatus.Text = "Em andamento";
-            StatusViagem.BackgroundColor = Color.FromArgb("#FEF3C7");
-            TextoStatus.TextColor = Color.FromArgb("#92400E");
-
-            BotaoGasto.IsVisible = true;
-            BotaoFinalizar.IsVisible = true;
+            texto.TextColor = selecionada ? Colors.White : Color.FromArgb("#64748B");
+            texto.FontFamily = selecionada ? "PoppinsSemiBold" : "PoppinsMedium";
         }
     }
 
-    // ======================================
-    // AÇÕES DA TELA (botões dos cards)
-    // ======================================
-    private async void OnNovaViagemClicked(object sender, EventArgs e)
+    private async void OnNovaViagemClicked(object? sender, EventArgs e)
+        => await Shell.Current.GoToAsync(nameof(NovaViagemPage));
+
+    private async void OnNovaDespesaClicked(object? sender, EventArgs e)
+        => await Shell.Current.GoToAsync(nameof(GastoEstradaPage));
+
+    private void OnLancarGastoClicked(object? sender, EventArgs e)
     {
-        await IrParaNovaViagemAsync();
+        if ((sender as BindableObject)?.BindingContext is ViagemItem viagem)
+            _viewModel.LancarGastoCommand.Execute(viagem);
     }
 
-    private async void OnLancarGastoClicked(object sender, EventArgs e)
+    private void OnFinalizarViagemClicked(object? sender, EventArgs e)
     {
-        await IrParaGastoEstradaAsync();
+        if ((sender as BindableObject)?.BindingContext is ViagemItem viagem)
+            _viewModel.FinalizarViagemCommand.Execute(viagem);
     }
 
-    private async void OnFinalizarViagemClicked(object sender, EventArgs e)
+    private void OnInspecionarViagemClicked(object? sender, EventArgs e)
     {
-        bool confirmar = await DisplayAlert(
-            "Finalizar viagem",
-            "Deseja realmente finalizar esta viagem?",
-            "Sim",
-            "Não");
-
-        if (!confirmar)
-            return;
-
-        _viagemConcluida = true;
-        AtualizarStatusViagem();
+        if ((sender as BindableObject)?.BindingContext is ViagemItem viagem)
+            _viewModel.InspecionarViagemCommand.Execute(viagem);
     }
 
-    // ======================================
-    // MENU LATERAL
-    // ======================================
-    private async void OnMenuClicked(object sender, TappedEventArgs e)
+    private void OnEditarViagemClicked(object? sender, EventArgs e)
     {
-        await AbrirMenuAsync();
+        if ((sender as BindableObject)?.BindingContext is ViagemItem viagem)
+            _viewModel.EditarViagemCommand.Execute(viagem);
     }
 
-    private async void OnFecharMenuTapped(object sender, TappedEventArgs e)
+    private void OnExcluirViagemClicked(object? sender, EventArgs e)
     {
-        await FecharMenuAsync();
+        if ((sender as BindableObject)?.BindingContext is ViagemItem viagem)
+            _viewModel.ExcluirViagemCommand.Execute(viagem);
     }
 
-    private async Task AbrirMenuAsync()
+    private void OnInspecionarDespesaClicked(object? sender, EventArgs e)
     {
-        if (_animandoMenu || OverlayMenu.IsVisible) return;
-        _animandoMenu = true;
-
-        PainelMenu.TranslationX = -LarguraMenu;
-        FundoMenu.Opacity = 0;
-        OverlayMenu.IsVisible = true;
-
-        await Task.WhenAll(
-            PainelMenu.TranslateTo(0, 0, 250, Easing.CubicOut),
-            FundoMenu.FadeTo(0.4, 250));
-
-        _animandoMenu = false;
+        if ((sender as BindableObject)?.BindingContext is DespesaViagemItem despesa)
+            _viewModel.InspecionarDespesaCommand.Execute(despesa);
     }
 
-    private async Task FecharMenuAsync()
+    private void OnEditarDespesaClicked(object? sender, EventArgs e)
     {
-        if (_animandoMenu || !OverlayMenu.IsVisible) return;
-        _animandoMenu = true;
-
-        await Task.WhenAll(
-            PainelMenu.TranslateTo(-LarguraMenu, 0, 220, Easing.CubicIn),
-            FundoMenu.FadeTo(0, 220));
-
-        OverlayMenu.IsVisible = false;
-        _animandoMenu = false;
+        if ((sender as BindableObject)?.BindingContext is DespesaViagemItem despesa)
+            _viewModel.EditarDespesaCommand.Execute(despesa);
     }
 
-    private async void OnMenuMinhasViagensTapped(object sender, TappedEventArgs e)
+    private void OnExcluirDespesaClicked(object? sender, EventArgs e)
     {
-        await FecharMenuAsync();
-        AtualizarAba(0);
+        if ((sender as BindableObject)?.BindingContext is DespesaViagemItem despesa)
+            _viewModel.ExcluirDespesaCommand.Execute(despesa);
     }
-
-    private async void OnMenuGastoEstradaTapped(object sender, TappedEventArgs e)
+    private void OnAbrirExtratoClicked(object? sender, EventArgs e)
     {
-        await FecharMenuAsync();
-        await IrParaGastoEstradaAsync();
+        if ((sender as BindableObject)?.BindingContext is GrupoDespesaViagemItem grupo)
+            _viewModel.AbrirExtratoViagemCommand.Execute(grupo);
     }
-
-    private async void OnMenuNovaViagemTapped(object sender, TappedEventArgs e)
-    {
-        await FecharMenuAsync();
-        await IrParaNovaViagemAsync();
-    }
-
-    // Fecha o menu com o botão voltar do Android
-    protected override bool OnBackButtonPressed()
-    {
-        if (OverlayMenu.IsVisible)
-        {
-            _ = FecharMenuAsync();
-            return true;
-        }
-
-        return base.OnBackButtonPressed();
-    }
-
-    // ======================================
-    // NAVEGAÇÃO
-    // ======================================
-    private async Task IrParaGastoEstradaAsync()
-    {
-        // Ajuste para o nome real da sua página, se for diferente.
-        await Navigation.PushAsync(new GastoEstradaPage());
-    }
-
-    private async Task IrParaNovaViagemAsync()
-    {
-        await Navigation.PushAsync(new NovaViagemPage());
-    }
-
-
 }

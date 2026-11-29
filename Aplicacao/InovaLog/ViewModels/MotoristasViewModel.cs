@@ -1,0 +1,520 @@
+﻿using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using InovaLog.Models;
+using InovaLog.Services;
+using InovaLog.Views;
+using Microsoft.Maui.Graphics;
+
+namespace InovaLog.ViewModels;
+
+public class ViagemItem
+{
+    public string Id { get; init; } = string.Empty;
+    public string CodigoTipo { get; init; } = string.Empty;
+    public string SubtituloTipo { get; init; } = string.Empty;
+    public string StatusTexto { get; init; } = string.Empty;
+    public Color CorFundoStatus { get; init; } = Color.FromArgb("#FEF3C7");
+    public Color CorTextoStatus { get; init; } = Color.FromArgb("#B45309");
+
+    public string RotaNome { get; init; } = string.Empty;
+    public string RotaTrajeto { get; init; } = string.Empty;
+    public string DistanciaEstimadaTexto { get; init; } = string.Empty;
+
+    public string VeiculoTexto { get; init; } = string.Empty;
+    public string MotoristaTexto { get; init; } = string.Empty;
+
+    public string HodometroInicialTexto { get; init; } = string.Empty;
+    public string HodometroFinalTexto { get; init; } = string.Empty;
+    public string RodadosTexto { get; init; } = string.Empty;
+    public string TotalDespesasTexto { get; init; } = "R$ 0,00";
+    public string DataTexto { get; init; } = string.Empty;
+
+    public bool EhEmAndamento { get; init; }
+    public bool TemRotaNome => !string.IsNullOrWhiteSpace(RotaNome);
+    public bool TemHodometroFinal => !string.IsNullOrWhiteSpace(HodometroFinalTexto);
+
+    public Viagem ModelOriginal { get; init; } = null!;
+    public Veiculo? VeiculoOriginal { get; init; }
+}
+
+public class DespesaViagemItem
+{
+    public string Id { get; init; } = string.Empty;
+    public string Descricao { get; init; } = string.Empty;
+    public string Subtitulo { get; init; } = string.Empty;
+    public string ValorTexto { get; init; } = string.Empty;
+    public string StatusTexto { get; init; } = string.Empty;
+    public Movimentacao ModelOriginal { get; init; } = null!;
+    public Color CorFundoStatus { get; init; } = Color.FromArgb("#DCFCE7");
+    public Color CorTextoStatus { get; init; } = Color.FromArgb("#15803D");
+}
+
+public class GrupoDespesaViagemItem
+{
+    public string ViagemId { get; init; } = string.Empty;
+    public string CodigoViagem { get; init; } = string.Empty;
+    public string Trajeto { get; init; } = string.Empty;
+    public string VeiculoTexto { get; init; } = string.Empty;
+    public string QuantidadeTexto { get; init; } = string.Empty;
+    public string TotalTexto { get; init; } = string.Empty;
+    public string ResumoStatusTexto { get; init; } = string.Empty;
+}
+
+public partial class MotoristasViewModel : ObservableObject
+{
+    private static readonly CultureInfo Pt = new("pt-BR");
+    private const int TamanhoPagina = 15;
+
+    private readonly DatabaseService _db;
+    private readonly Supabase.Client _supabaseClient;
+
+    private List<ViagemItem> _todasAndamento = new();
+    private List<ViagemItem> _todasConcluidas = new();
+    private List<DespesaViagemItem> _todasDespesas = new();
+
+    private int _exibidasConcluidas = TamanhoPagina;
+    private int _exibidasDespesas = TamanhoPagina;
+
+    public ObservableCollection<ViagemItem> ViagensEmAndamento { get; } = new();
+    public ObservableCollection<ViagemItem> ViagensConcluidas { get; } = new();
+    public ObservableCollection<DespesaViagemItem> DespesasViagem { get; } = new();
+    public ObservableCollection<GrupoDespesaViagemItem> GruposDespesas { get; } = new();
+
+    [ObservableProperty] private string buscaViagem = string.Empty;
+    [ObservableProperty] private bool temMaisConcluidas;
+    [ObservableProperty] private bool temMaisDespesas;
+    [ObservableProperty] private bool carregando;
+
+    public MotoristasViewModel(DatabaseService db, Supabase.Client supabaseClient)
+    {
+        _db = db;
+        _supabaseClient = supabaseClient;
+    }
+
+    partial void OnBuscaViagemChanged(string value) => AplicarFiltros();
+
+    public async Task CarregarDadosAsync()
+    {
+        Carregando = true;
+        try
+        {
+            if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
+                _supabaseClient.Auth.CurrentSession != null)
+            {
+                var respViagens = await _supabaseClient.From<Viagem>().Get();
+                var respVeiculos = await _supabaseClient.From<Veiculo>().Get();
+                var respRotas = await _supabaseClient.From<Rota>().Get();
+                var respMotoristas = await _supabaseClient.From<Motorista>().Get();
+                var respUsuarios = await _supabaseClient.From<Usuario>().Get();
+                var respMovs = await _supabaseClient.From<Movimentacao>().Get();
+                var respCats = await _supabaseClient.From<Categoria>().Get();
+
+                await _db.ReplaceAllSyncedAsync(respViagens.Models);
+                if (respVeiculos.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respVeiculos.Models);
+                if (respRotas.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respRotas.Models);
+                if (respMotoristas.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respMotoristas.Models);
+                if (respUsuarios.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respUsuarios.Models);
+                await _db.ReplaceAllSyncedAsync(respMovs.Models);
+                if (respCats.Models.Count > 0) await _db.ReplaceAllSyncedAsync(respCats.Models);
+            }
+
+            var viagens = await _db.GetAllAsync<Viagem>();
+            var veiculos = (await _db.GetAllAsync<Veiculo>()).ToDictionary(v => v.Id, v => v);
+            var rotas = (await _db.GetAllAsync<Rota>()).ToDictionary(r => r.Id, r => r);
+            var motoristas = (await _db.GetAllAsync<Motorista>()).ToDictionary(m => m.Id, m => m);
+            var usuarios = (await _db.GetAllAsync<Usuario>()).ToDictionary(u => u.Id, u => u);
+            var movimentacoes = await _db.GetAllAsync<Movimentacao>();
+            var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+
+            // Se o usuário logado for um Motorista (não admin), filtra apenas as viagens dele
+            string? motoristaLogadoId = null;
+            var emailLogado = _supabaseClient.Auth.CurrentUser?.Email;
+            if (!string.IsNullOrWhiteSpace(emailLogado))
+            {
+                var usuarioLogado = usuarios.Values.FirstOrDefault(u =>
+                    string.Equals(u.Email, emailLogado, StringComparison.OrdinalIgnoreCase));
+
+                if (usuarioLogado != null)
+                {
+                    var mot = motoristas.Values.FirstOrDefault(m => m.UsuarioId == usuarioLogado.Id);
+                    if (mot != null && usuarioLogado.PerfilId != 1)
+                        motoristaLogadoId = usuarioLogado.Id;
+                }
+            }
+
+            var viagensFiltradasPerfil = string.IsNullOrWhiteSpace(motoristaLogadoId)
+                ? viagens
+                : viagens.Where(v => v.MotoristaId == motoristaLogadoId).ToList();
+
+            var gastosPorViagem = movimentacoes
+                .Where(m => !string.IsNullOrWhiteSpace(m.ViagemId))
+                .GroupBy(m => m.ViagemId)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Valor));
+
+            _todasAndamento = new List<ViagemItem>();
+            _todasConcluidas = new List<ViagemItem>();
+
+            foreach (var v in viagensFiltradasPerfil.OrderByDescending(x => x.DataInicio ?? x.CriadoEm))
+            {
+                veiculos.TryGetValue(v.VeiculoId ?? string.Empty, out var veic);
+                rotas.TryGetValue(v.RotaId ?? string.Empty, out var rota);
+
+                var nomeMotorista = "Motorista não informado";
+                if (!string.IsNullOrWhiteSpace(v.MotoristaId))
+                {
+                    if (usuarios.TryGetValue(v.MotoristaId, out var uDireto))
+                    {
+                        nomeMotorista = uDireto.Nome ?? nomeMotorista;
+                    }
+                    else if (motoristas.TryGetValue(v.MotoristaId, out var mot) &&
+                             usuarios.TryGetValue(mot.UsuarioId, out var uViaMot))
+                    {
+                        nomeMotorista = uViaMot.Nome ?? nomeMotorista;
+                    }
+                }
+
+                var ehRetorno = (v.TipoViagem ?? "").Contains("RETORNO", StringComparison.OrdinalIgnoreCase);
+                var ehAndamento = string.Equals(v.Status, "EM_ANDAMENTO", StringComparison.OrdinalIgnoreCase);
+                var codigoCurto = v.NumeroViagem.HasValue && v.NumeroViagem.Value > 0
+    ? $"VG-{v.NumeroViagem.Value}"
+    : "VG";
+
+                gastosPorViagem.TryGetValue(v.Id, out var totalGastos);
+
+                var desvioTexto = v.DesvioKm.HasValue && v.DesvioKm.Value != 0
+                    ? $" ({(v.DesvioKm.Value > 0 ? "+" : "")}{v.DesvioKm.Value.ToString("N0", Pt)} KM desvio)"
+                    : string.Empty;
+
+                var item = new ViagemItem
+                {
+                    Id = v.Id,
+                    CodigoTipo = $"{codigoCurto} — {(ehRetorno ? "RETORNO VAZIO" : "IDA COM CARGA")}",
+                    SubtituloTipo = v.DataInicio.HasValue ? $"Iniciada em {v.DataInicio.Value.ToLocalTime():dd/MM/yyyy HH:mm}" : "Sem data de início",
+                    StatusTexto = ehAndamento ? "Em andamento" : "Concluída",
+                    CorFundoStatus = ehAndamento ? Color.FromArgb("#FEF3C7") : Color.FromArgb("#D1FAE5"),
+                    CorTextoStatus = ehAndamento ? Color.FromArgb("#B45309") : Color.FromArgb("#047857"),
+                    RotaNome = rota?.Nome?.Trim() ?? string.Empty,
+                    RotaTrajeto = rota != null ? $"{rota.CidadeOrigem} → {rota.CidadeDestino}" : "Rota não encontrada",
+                    DistanciaEstimadaTexto = $"{v.DistanciaEstimadaKm.ToString("N0", Pt)} KM estimados",
+                    VeiculoTexto = veic != null ? $"{veic.Placa.ToUpperInvariant()} • {veic.Marca} {veic.Modelo}" : "Veículo não encontrado",
+                    MotoristaTexto = nomeMotorista,
+                    HodometroInicialTexto = $"Inicial: {v.HodometroInicial.ToString("N0", Pt)} KM",
+                    HodometroFinalTexto = v.HodometroFinal.HasValue ? $"Final: {v.HodometroFinal.Value.ToString("N0", Pt)} KM" : string.Empty,
+                    RodadosTexto = v.DistanciaRealKm.HasValue
+                        ? $"Rodados: {v.DistanciaRealKm.Value.ToString("N0", Pt)} KM{desvioTexto}"
+                        : string.Empty,
+                    TotalDespesasTexto = totalGastos.ToString("C2", Pt),
+                    DataTexto = v.DataFim.HasValue ? $"Finalizada em {v.DataFim.Value.ToLocalTime():dd/MM/yyyy}" : string.Empty,
+                    EhEmAndamento = ehAndamento,
+                    ModelOriginal = v,
+                    VeiculoOriginal = veic
+                };
+
+                if (ehAndamento)
+                    _todasAndamento.Add(item);
+                else
+                    _todasConcluidas.Add(item);
+            }
+
+            // Despesas vinculadas às viagens visíveis
+            var idsViagensVisiveis = viagensFiltradasPerfil.Select(v => v.Id).ToHashSet();
+            var mapaViagens = viagensFiltradasPerfil.ToDictionary(v => v.Id, v => v);
+
+            GruposDespesas.Clear();
+            var grupos = movimentacoes
+                .Where(x => !string.IsNullOrWhiteSpace(x.ViagemId) && idsViagensVisiveis.Contains(x.ViagemId))
+                .GroupBy(x => x.ViagemId);
+
+            foreach (var g in grupos.OrderByDescending(gr => gr.Max(m => m.DataVencimento)))
+            {
+                mapaViagens.TryGetValue(g.Key, out var vig);
+                var cod = vig?.NumeroViagem.HasValue == true && vig.NumeroViagem.Value > 0 ? $"VG-{vig.NumeroViagem.Value}" : "VG";
+                var placa = vig != null && veiculos.TryGetValue(vig.VeiculoId ?? "", out var vc) ? vc.Placa.ToUpperInvariant() : "Veículo";
+                var trajeto = vig != null && rotas.TryGetValue(vig.RotaId ?? "", out var rt) ? $"{rt.CidadeOrigem} → {rt.CidadeDestino}" : "Rota";
+
+                var total = g.Sum(x => x.Valor);
+                var pagas = g.Where(x => string.Equals(x.Status, "PAGO", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Valor);
+                var pendentes = total - pagas;
+                var qtd = g.Count();
+
+                GruposDespesas.Add(new GrupoDespesaViagemItem
+                {
+                    ViagemId = g.Key,
+                    CodigoViagem = cod,
+                    Trajeto = trajeto,
+                    VeiculoTexto = placa,
+                    QuantidadeTexto = qtd == 1 ? "1 despesa lançada" : $"{qtd} despesas lançadas",
+                    TotalTexto = total.ToString("C2", Pt),
+                    ResumoStatusTexto = $"Pago: {pagas.ToString("C2", Pt)} • Pendente: {pendentes.ToString("C2", Pt)}"
+                });
+            }
+
+            _exibidasConcluidas = TamanhoPagina;
+            _exibidasDespesas = TamanhoPagina;
+            AplicarFiltros();
+            AtualizarDespesasPaginadas();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível carregar as viagens: {ex.Message}");
+        }
+        finally
+        {
+            Carregando = false;
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+        var termo = (BuscaViagem ?? string.Empty).Trim();
+
+        bool Corresponde(ViagemItem v) =>
+            string.IsNullOrEmpty(termo) ||
+            v.RotaNome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+            v.RotaTrajeto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+            v.VeiculoTexto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+            v.MotoristaTexto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+            v.CodigoTipo.Contains(termo, StringComparison.OrdinalIgnoreCase);
+
+        ViagensEmAndamento.Clear();
+        foreach (var item in _todasAndamento.Where(Corresponde))
+            ViagensEmAndamento.Add(item);
+
+        var concluidasFiltradas = _todasConcluidas.Where(Corresponde).ToList();
+        ViagensConcluidas.Clear();
+        foreach (var item in concluidasFiltradas.Take(_exibidasConcluidas))
+            ViagensConcluidas.Add(item);
+
+        TemMaisConcluidas = concluidasFiltradas.Count > ViagensConcluidas.Count;
+    }
+
+    private void AtualizarDespesasPaginadas()
+    {
+        DespesasViagem.Clear();
+        foreach (var item in _todasDespesas.Take(_exibidasDespesas))
+            DespesasViagem.Add(item);
+
+        TemMaisDespesas = _todasDespesas.Count > DespesasViagem.Count;
+    }
+
+    [RelayCommand]
+    private void CarregarMaisConcluidas()
+    {
+        _exibidasConcluidas += TamanhoPagina;
+        AplicarFiltros();
+    }
+
+    [RelayCommand]
+    private void CarregarMaisDespesas()
+    {
+        _exibidasDespesas += TamanhoPagina;
+        AtualizarDespesasPaginadas();
+    }
+
+    // ==============================================================
+    // AÇÕES DA VIAGEM
+    // ==============================================================
+
+    [RelayCommand]
+    private async Task FinalizarViagemAsync(ViagemItem? item)
+    {
+        if (item == null) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para finalizar a viagem.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        var sugestaoFinal = (item.ModelOriginal.HodometroInicial + item.ModelOriginal.DistanciaEstimadaKm).ToString("0", Pt);
+        var entrada = await pagina.DisplayPromptAsync(
+            "Finalizar Viagem",
+            $"Informe o Hodômetro Final (KM) do painel.\nHodômetro inicial: {item.ModelOriginal.HodometroInicial.ToString("N0", Pt)} KM",
+            accept: "Finalizar",
+            cancel: "Cancelar",
+            placeholder: sugestaoFinal,
+            keyboard: Keyboard.Numeric,
+            initialValue: sugestaoFinal);
+
+        if (string.IsNullOrWhiteSpace(entrada)) return;
+
+        var limpo = entrada.Trim().Replace(".", "").Replace(",", ".");
+        if (!decimal.TryParse(limpo, NumberStyles.Any, CultureInfo.InvariantCulture, out var kmFinal) ||
+            kmFinal < item.ModelOriginal.HodometroInicial)
+        {
+            await ExibirAlerta("Hodômetro inválido", "O hodômetro final deve ser maior ou igual ao hodômetro inicial.");
+            return;
+        }
+
+        try
+        {
+            var distanciaReal = kmFinal - item.ModelOriginal.HodometroInicial;
+            var desvio = distanciaReal - item.ModelOriginal.DistanciaEstimadaKm;
+
+            item.ModelOriginal.HodometroFinal = kmFinal;
+            item.ModelOriginal.DistanciaRealKm = distanciaReal;
+            item.ModelOriginal.DesvioKm = desvio;
+            item.ModelOriginal.DataFim = DateTime.UtcNow;
+            item.ModelOriginal.Status = "CONCLUIDA";
+
+            await _supabaseClient.From<Viagem>().Update(item.ModelOriginal);
+            await _db.SaveAsync(item.ModelOriginal);
+
+            if (item.VeiculoOriginal != null)
+            {
+                if (kmFinal > (item.VeiculoOriginal.KmAcumulado ?? 0m))
+                    item.VeiculoOriginal.KmAcumulado = kmFinal;
+
+                item.VeiculoOriginal.Status = "Disponível";
+                await _supabaseClient.From<Veiculo>().Update(item.VeiculoOriginal);
+                await _db.SaveAsync(item.VeiculoOriginal);
+            }
+
+            await ExibirAlerta("Viagem concluída", $"Distância percorrida: {distanciaReal.ToString("N0", Pt)} KM.");
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível finalizar a viagem: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task LancarGastoAsync(ViagemItem? item)
+    {
+        if (item == null)
+            await Shell.Current.GoToAsync(nameof(GastoEstradaPage));
+        else
+            await Shell.Current.GoToAsync($"{nameof(GastoEstradaPage)}?ViagemId={item.Id}");
+    }
+
+    [RelayCommand]
+    private async Task InspecionarViagemAsync(ViagemItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovaViagemPage)}?ViagemId={item.Id}&Modo=inspecionar");
+    }
+
+    [RelayCommand]
+    private async Task EditarViagemAsync(ViagemItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(NovaViagemPage)}?ViagemId={item.Id}&Modo=editar");
+    }
+
+    [RelayCommand]
+    private async Task ExcluirViagemAsync(ViagemItem? item)
+    {
+        if (item == null) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir viagens.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Confirmar Exclusão",
+            $"Deseja excluir a viagem {item.CodigoTipo}?",
+            "Excluir",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            await _supabaseClient.From<Viagem>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+
+            if (item.EhEmAndamento && item.VeiculoOriginal != null)
+            {
+                item.VeiculoOriginal.Status = "Disponível";
+                await _supabaseClient.From<Veiculo>().Update(item.VeiculoOriginal);
+                await _db.SaveAsync(item.VeiculoOriginal);
+            }
+
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Não foi possível excluir", $"Se esta viagem já possui despesas vinculadas, remova-as antes de excluir. Detalhe: {ex.Message}");
+        }
+    }
+
+    // ==============================================================
+    // AÇÕES DE DESPESAS
+    // ==============================================================
+
+    [RelayCommand]
+    private async Task InspecionarDespesaAsync(DespesaViagemItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(GastoEstradaPage)}?DespesaId={item.Id}&Modo=inspecionar");
+    }
+
+    [RelayCommand]
+    private async Task EditarDespesaAsync(DespesaViagemItem? item)
+    {
+        if (item == null) return;
+        await Shell.Current.GoToAsync($"{nameof(GastoEstradaPage)}?DespesaId={item.Id}&Modo=editar");
+    }
+
+    [RelayCommand]
+    private async Task ExcluirDespesaAsync(DespesaViagemItem? item)
+    {
+        if (item == null) return;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+        {
+            await ExibirAlerta("Sem conexão", "Conecte-se à internet para excluir despesas.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        bool confirmar = await pagina.DisplayAlertAsync(
+            "Confirmar Exclusão",
+            $"Deseja excluir a despesa \"{item.Descricao}\" ({item.ValorTexto})?",
+            "Excluir",
+            "Cancelar");
+
+        if (!confirmar) return;
+
+        try
+        {
+            await _supabaseClient.From<Movimentacao>().Delete(item.ModelOriginal);
+            await _db.DeleteAsync(item.ModelOriginal);
+
+            _todasDespesas.Remove(item);
+            AtualizarDespesasPaginadas();
+            await CarregarDadosAsync();
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível excluir a despesa: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task AbrirExtratoViagemAsync(GrupoDespesaViagemItem? grupo)
+    {
+        if (grupo == null) return;
+        await Shell.Current.GoToAsync($"{nameof(ExtratoViagemPage)}?ViagemId={grupo.ViagemId}");
+    }
+
+    private static async Task ExibirAlerta(string titulo, string mensagem)
+    {
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina != null)
+            await pagina.DisplayAlertAsync(titulo, mensagem, "OK");
+    }
+}

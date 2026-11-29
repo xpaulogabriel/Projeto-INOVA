@@ -106,6 +106,17 @@ public static class MauiProgram
         builder.Services.AddTransient<ManutencaoPlanoKmViewModel>();
         builder.Services.AddTransient<ManutencaoPlanoKmPage>();
 
+        // 8 Registro de Viagem:
+
+        builder.Services.AddTransient<MotoristasViewModel>();
+        builder.Services.AddTransient<MotoristasPage>();
+        builder.Services.AddTransient<NovaViagemViewModel>();
+        builder.Services.AddTransient<NovaViagemPage>();
+        builder.Services.AddTransient<GastoEstradaViewModel>();
+        builder.Services.AddTransient<GastoEstradaPage>();
+        builder.Services.AddTransient<ExtratoViagemViewModel>();
+        builder.Services.AddTransient<ExtratoViagemPage>();
+
 
 
 #if DEBUG

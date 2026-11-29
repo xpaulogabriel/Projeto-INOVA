@@ -40,14 +40,6 @@ namespace InovaLog.Models
         [Postgrest.Attributes.Column("hodometro_final")]
         public decimal? HodometroFinal { get; set; }
 
-        [SQLite.Column("distancia_real_km")]
-        [Postgrest.Attributes.Column("distancia_real_km")]
-        public decimal? DistanciaRealKm { get; set; }
-
-        [SQLite.Column("desvio_km")]
-        [Postgrest.Attributes.Column("desvio_km")]
-        public decimal? DesvioKm { get; set; }
-
         [SQLite.Column("data_inicio")]
         [Postgrest.Attributes.Column("data_inicio")]
         public DateTime? DataInicio { get; set; }
@@ -67,5 +59,16 @@ namespace InovaLog.Models
         [SQLite.Column("criado_em")]
         [Postgrest.Attributes.Column("criado_em")]
         public DateTime? CriadoEm { get; set; }
+
+        [SQLite.Column("distancia_real_km")]
+        [Postgrest.Attributes.Column("distancia_real_km", ignoreOnInsert: true, ignoreOnUpdate: true)]
+        public decimal? DistanciaRealKm { get; set; }
+
+        [SQLite.Column("desvio_km")]
+        [Postgrest.Attributes.Column("desvio_km", ignoreOnInsert: true, ignoreOnUpdate: true)]
+        public decimal? DesvioKm { get; set; }
+        [SQLite.Column("numero_viagem")]
+        [Postgrest.Attributes.Column("numero_viagem", ignoreOnInsert: true, ignoreOnUpdate: true)]
+        public int? NumeroViagem { get; set; }
     }
 }

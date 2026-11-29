@@ -18,6 +18,9 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(NovoVeiculoPage), typeof(NovoVeiculoPage));
         Routing.RegisterRoute(nameof(NovaRotaPage), typeof(NovaRotaPage));
         Routing.RegisterRoute(nameof(ManutencaoPlanoKmPage), typeof(ManutencaoPlanoKmPage));
+        Routing.RegisterRoute(nameof(NovaViagemPage), typeof(NovaViagemPage));
+        Routing.RegisterRoute(nameof(GastoEstradaPage), typeof(GastoEstradaPage));
+        Routing.RegisterRoute(nameof(ExtratoViagemPage), typeof(ExtratoViagemPage));
 
         // Esconde/mostra as abas conforme o perfil ativo.
         SessaoPerfil.PerfilAlterado += AplicarPermissoesNasAbas;

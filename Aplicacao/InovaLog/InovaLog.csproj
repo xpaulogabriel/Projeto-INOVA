@@ -72,6 +72,9 @@
 		<MauiXaml Update="Views\CadastroUsuarioPage.xaml">
 			<Generator>MSBuild:Compile</Generator>
 		</MauiXaml>
+		<MauiXaml Update="Views\ExtratoViagemPage.xaml">
+		  <Generator>MSBuild:Compile</Generator>
+		</MauiXaml>
 		<MauiXaml Update="Views\FinanceiroPage.xaml">
 			<Generator>MSBuild:Compile</Generator>
 		</MauiXaml>

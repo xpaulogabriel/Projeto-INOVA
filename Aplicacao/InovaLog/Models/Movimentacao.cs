@@ -49,7 +49,7 @@ namespace InovaLog.Models
         public decimal? QuantidadeLitros { get; set; }
 
         [SQLite.Column("preco_litro")]
-        [Postgrest.Attributes.Column("preco_litro")]
+        [Postgrest.Attributes.Column("preco_litro", ignoreOnInsert: true, ignoreOnUpdate: true)]
         public decimal? PrecoLitro { get; set; }
 
         [SQLite.Column("comprovante_url")]
