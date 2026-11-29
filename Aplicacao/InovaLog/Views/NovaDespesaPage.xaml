@@ -151,7 +151,9 @@
                             <Label Grid.Column="1" FontFamily="PoppinsRegular" FontSize="12" LineBreakMode="TailTruncation" Text="{Binding NomeArquivoComprovante}" TextColor="#64748B" VerticalOptions="Center" />
                             <Button Grid.Column="2" Padding="10,0" BackgroundColor="#FEE2E2" Command="{Binding RemoverComprovanteCommand}" CornerRadius="8" FontFamily="PoppinsBold" FontSize="12" HeightRequest="32" IsVisible="{Binding TemComprovante}" Text="✕" TextColor="#DC2626" />
                         </Grid>
-                        <Image Aspect="AspectFit" HeightRequest="150" IsVisible="{Binding TemComprovante}" Source="{Binding CaminhoComprovanteLocal}" />
+                        <Image.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding AbrirComprovanteCommand}" />
+                        </Image.GestureRecognizers>
                     </VerticalStackLayout>
                 </Border>
 

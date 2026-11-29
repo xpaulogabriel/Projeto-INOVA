@@ -43,5 +43,8 @@ namespace InovaLog.Models
         [SQLite.Column("valor_quitacao_antecipada")]
         [Postgrest.Attributes.Column("valor_quitacao_antecipada")]
         public decimal? ValorQuitacaoAntecipada { get; set; }
+        [SQLite.Column("ativo")]
+        [Postgrest.Attributes.Column("ativo")]
+        public bool? Ativo { get; set; } = true;
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -9,9 +10,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using InovaLog.Models;
 using Microsoft.Maui.Networking;
 using Microsoft.Maui.Storage;
-using InovaLog.Models;
 
 namespace InovaLog.Services
 {
@@ -19,6 +20,7 @@ namespace InovaLog.Services
     {
         private readonly DatabaseService _db;
         private readonly HttpClient _httpClient;
+        private readonly Supabase.Client _supabaseClient;
         private readonly string _supabaseUrl;
         private readonly string _supabaseAnonKey;
         private readonly SemaphoreSlim _syncLock = new(1, 1);
@@ -30,13 +32,21 @@ namespace InovaLog.Services
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
-        public bool EstaSincronizando { get; private set; }
-        public event Action<string> StatusSincronizacaoAlterado;
+        private bool _monitorando;
 
-        public SyncService(DatabaseService db, HttpClient httpClient, string supabaseUrl, string supabaseAnonKey)
+        public bool EstaSincronizando { get; private set; }
+        public event Action<string>? StatusSincronizacaoAlterado;
+
+        public SyncService(
+            DatabaseService db,
+            HttpClient httpClient,
+            Supabase.Client supabaseClient,
+            string supabaseUrl,
+            string supabaseAnonKey)
         {
             _db = db;
             _httpClient = httpClient;
+            _supabaseClient = supabaseClient;
             _supabaseUrl = supabaseUrl.TrimEnd('/');
             _supabaseAnonKey = supabaseAnonKey;
         }
@@ -44,8 +54,6 @@ namespace InovaLog.Services
         /// <summary>
         /// Ativa o monitoramento automático de internet para sincronizar assim que o sinal voltar.
         /// </summary>
-        private bool _monitorando;
-
         public void IniciarMonitoramentoConexao()
         {
             if (_monitorando) return;
@@ -125,16 +133,47 @@ namespace InovaLog.Services
         /// </summary>
         public async Task PushTabelaAsync<T>(string nomeTabela) where T : BaseModel, new()
         {
+            if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+                return;
+
             var pendentes = await _db.GetPendentesSincronizacaoAsync<T>();
             if (pendentes == null || pendentes.Count == 0)
                 return;
 
+            await ConfigurarHeadersAutenticacaoAsync();
             var url = $"{_supabaseUrl}/rest/v1/{nomeTabela}";
 
             foreach (var item in pendentes)
             {
                 try
                 {
+                    // Se for Movimentacao com comprovante salvo localmente, sobe para o Storage antes do Push
+                    if (item is Movimentacao mov &&
+                        !string.IsNullOrWhiteSpace(mov.ComprovanteUrl) &&
+                        !mov.ComprovanteUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
+                        File.Exists(mov.ComprovanteUrl))
+                    {
+                        var ext = Path.GetExtension(mov.ComprovanteUrl);
+                        if (string.IsNullOrWhiteSpace(ext)) ext = ".jpg";
+
+                        var nomeRemoto = $"{mov.Id}{ext.ToLowerInvariant()}";
+                        var bytes = await File.ReadAllBytesAsync(mov.ComprovanteUrl);
+
+                        await _supabaseClient.Storage
+                            .From("comprovantes")
+                            .Upload(bytes, nomeRemoto, new Supabase.Storage.FileOptions
+                            {
+                                Upsert = true,
+                                ContentType = ext.Equals(".png", StringComparison.OrdinalIgnoreCase)
+                                    ? "image/png"
+                                    : "image/jpeg"
+                            });
+
+                        mov.ComprovanteUrl = _supabaseClient.Storage
+                            .From("comprovantes")
+                            .GetPublicUrl(nomeRemoto);
+                    }
+
                     var json = JsonSerializer.Serialize(item, _jsonOptions);
                     using var request = new HttpRequestMessage(HttpMethod.Post, url)
                     {
@@ -190,14 +229,14 @@ namespace InovaLog.Services
                 // Proteção: não sobrescreve itens locais que falharam no Push e ainda precisam subir
                 var pendentesLocais = await _db.GetPendentesSincronizacaoAsync<T>();
                 var idsPendentes = new HashSet<string>(
-                    pendentesLocais.Select(p => ObterIdComoString(p)).Where(id => id != null)
+                    pendentesLocais.Select(ObterIdComoString).Where(id => !string.IsNullOrEmpty(id))!
                 );
 
                 var itensParaSalvar = new List<T>();
                 foreach (var item in itensNuvem)
                 {
                     var id = ObterIdComoString(item);
-                    if (id != null && idsPendentes.Contains(id))
+                    if (!string.IsNullOrEmpty(id) && idsPendentes.Contains(id))
                         continue;
 
                     item.Sincronizado = true;
@@ -221,14 +260,15 @@ namespace InovaLog.Services
             _httpClient.DefaultRequestHeaders.Clear();
             _httpClient.DefaultRequestHeaders.Add("apikey", _supabaseAnonKey);
 
-            // Usa o JWT do usuário logado (se disponível no SecureStorage) para respeitar as políticas RLS do Supabase
-            var token = await SecureStorage.Default.GetAsync("auth_token");
-            var bearer = string.IsNullOrWhiteSpace(token) ? _supabaseAnonKey : token;
+            // Prioriza o JWT da sessão ativa no Supabase Auth; se não houver, tenta o SecureStorage
+            var token = _supabaseClient.Auth.CurrentSession?.AccessToken
+                        ?? await SecureStorage.Default.GetAsync("auth_token");
 
+            var bearer = string.IsNullOrWhiteSpace(token) ? _supabaseAnonKey : token;
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         }
 
-        private static string ObterIdComoString<T>(T item)
+        private static string? ObterIdComoString<T>(T item)
         {
             var prop = typeof(T).GetProperty("Id");
             return prop?.GetValue(item)?.ToString();

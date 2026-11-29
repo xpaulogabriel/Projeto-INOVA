@@ -324,11 +324,19 @@ public partial class NovaMovimentacaoViewModel : ObservableObject
                 usuarioId = usuarios.FirstOrDefault(u => string.Equals(u.Email, emailLogado, StringComparison.OrdinalIgnoreCase))?.Id;
             }
 
+            bool online = Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
+                          _supabaseClient.Auth.CurrentSession != null;
+
             if (EhCriacao)
             {
+                var idMov = Guid.NewGuid().ToString();
+                var urlComprovante = online
+                    ? await FazerUploadComprovanteAsync(idMov, CaminhoComprovanteLocal)
+                    : CaminhoComprovanteLocal;
+
                 var nova = new Movimentacao
                 {
-                    Id = Guid.NewGuid().ToString(),
+                    Id = idMov,
                     CategoriaId = CategoriaSelecionada.Id,
                     FormaPagamentoId = FormaPagamentoSelecionada.Id,
                     UsuarioLancamentoId = usuarioId,
@@ -336,35 +344,59 @@ public partial class NovaMovimentacaoViewModel : ObservableObject
                     Descricao = Descricao.Trim(),
                     Valor = valor,
                     QuantidadeLitros = litros,
-                    ComprovanteUrl = CaminhoComprovanteLocal,
+                    ComprovanteUrl = urlComprovante,
                     Status = EhPago ? "PAGO" : "PENDENTE",
                     DataVencimento = DataVencimento.Date,
                     DataPagamento = EhPago ? DataPagamento.Date : null,
+                    Ativo = true,
                     CriadoEm = DateTime.UtcNow,
-                    Sincronizado = true,
+                    Sincronizado = online,
                     PrecisaAtualizar = false
                 };
 
-                var resp = await _supabaseClient.From<Movimentacao>().Insert(nova);
-                await _db.SaveAsync(resp.Models.FirstOrDefault() ?? nova);
-                await ExibirAlerta("Sucesso", "Lançamento salvo com sucesso!");
+                if (online)
+                {
+                    var resp = await _supabaseClient.From<Movimentacao>().Insert(nova);
+                    await _db.SaveAsync(resp.Models.FirstOrDefault() ?? nova);
+                    await ExibirAlerta("Sucesso", "Lançamento salvo com sucesso!");
+                }
+                else
+                {
+                    await _db.SaveAsync(nova);
+                    await ExibirAlerta("Salvo Offline", "Sem internet no momento. O lançamento foi salvo no aparelho e será sincronizado automaticamente quando o sinal voltar.");
+                }
             }
             else if (_movEmEdicao != null)
             {
+                var urlComprovante = online
+                    ? await FazerUploadComprovanteAsync(_movEmEdicao.Id, CaminhoComprovanteLocal)
+                    : CaminhoComprovanteLocal;
+
                 _movEmEdicao.CategoriaId = CategoriaSelecionada.Id;
                 _movEmEdicao.FormaPagamentoId = FormaPagamentoSelecionada.Id;
                 _movEmEdicao.ViagemId = ViagemSelecionada?.Id;
                 _movEmEdicao.Descricao = Descricao.Trim();
                 _movEmEdicao.Valor = valor;
                 _movEmEdicao.QuantidadeLitros = litros;
-                _movEmEdicao.ComprovanteUrl = CaminhoComprovanteLocal;
+                _movEmEdicao.ComprovanteUrl = urlComprovante;
                 _movEmEdicao.Status = EhPago ? "PAGO" : "PENDENTE";
                 _movEmEdicao.DataVencimento = DataVencimento.Date;
                 _movEmEdicao.DataPagamento = EhPago ? DataPagamento.Date : null;
 
-                await _supabaseClient.From<Movimentacao>().Update(_movEmEdicao);
-                await _db.SaveAsync(_movEmEdicao);
-                await ExibirAlerta("Sucesso", "Lançamento atualizado com sucesso!");
+                if (online)
+                {
+                    _movEmEdicao.Sincronizado = true;
+                    _movEmEdicao.PrecisaAtualizar = false;
+                    await _supabaseClient.From<Movimentacao>().Update(_movEmEdicao);
+                    await _db.SaveAsync(_movEmEdicao);
+                    await ExibirAlerta("Sucesso", "Lançamento atualizado com sucesso!");
+                }
+                else
+                {
+                    _movEmEdicao.PrecisaAtualizar = true;
+                    await _db.SaveAsync(_movEmEdicao);
+                    await ExibirAlerta("Atualizado Offline", "Alteração salva localmente. Será enviada ao servidor assim que a conexão voltar.");
+                }
             }
 
             await Shell.Current.GoToAsync("..");
@@ -393,5 +425,56 @@ public partial class NovaMovimentacaoViewModel : ObservableObject
         var pagina = Application.Current?.Windows[0].Page;
         if (pagina != null)
             await pagina.DisplayAlertAsync(titulo, mensagem, "OK");
+    }
+
+    private async Task<string?> FazerUploadComprovanteAsync(string movimentacaoId, string? caminhoAtual)
+    {
+        if (string.IsNullOrWhiteSpace(caminhoAtual))
+            return null;
+
+        // Já está na nuvem
+        if (caminhoAtual.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return caminhoAtual;
+
+        if (!File.Exists(caminhoAtual))
+            return null;
+
+        var extensao = Path.GetExtension(caminhoAtual);
+        if (string.IsNullOrWhiteSpace(extensao)) extensao = ".jpg";
+
+        var nomeRemoto = $"{movimentacaoId}{extensao.ToLowerInvariant()}";
+        var bytes = await File.ReadAllBytesAsync(caminhoAtual);
+
+        await _supabaseClient.Storage
+            .From("comprovantes")
+            .Upload(bytes, nomeRemoto, new Supabase.Storage.FileOptions
+            {
+                Upsert = true,
+                ContentType = extensao.Equals(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg"
+            });
+
+        return _supabaseClient.Storage.From("comprovantes").GetPublicUrl(nomeRemoto);
+    }
+
+    [RelayCommand]
+    private async Task AbrirComprovanteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(CaminhoComprovanteLocal)) return;
+
+        try
+        {
+            if (CaminhoComprovanteLocal.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                await Launcher.Default.OpenAsync(new Uri(CaminhoComprovanteLocal));
+            }
+            else if (File.Exists(CaminhoComprovanteLocal))
+            {
+                await Launcher.Default.OpenAsync(new OpenFileRequest("Comprovante", new ReadOnlyFile(CaminhoComprovanteLocal)));
+            }
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível abrir o comprovante: {ex.Message}");
+        }
     }
 }

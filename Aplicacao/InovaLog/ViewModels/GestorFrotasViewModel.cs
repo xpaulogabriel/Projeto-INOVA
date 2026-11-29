@@ -599,6 +599,17 @@ public partial class GestorFrotasViewModel : ObservableObject
 
         try
         {
+            var movVinculada = (await _db.GetAllAsync<Movimentacao>())
+                .FirstOrDefault(m => (m.Ativo ?? true) && m.HistoricoManutencaoId == item.Id);
+
+            if (movVinculada != null)
+            {
+                movVinculada.Ativo = false;
+                movVinculada.HistoricoManutencaoId = null;
+                await _supabaseClient.From<Movimentacao>().Update(movVinculada);
+                await _db.SaveAsync(movVinculada);
+            }
+
             await _supabaseClient.From<HistoricoManutencao>().Delete(item.ModelOriginal);
             await _db.DeleteAsync(item.ModelOriginal);
 

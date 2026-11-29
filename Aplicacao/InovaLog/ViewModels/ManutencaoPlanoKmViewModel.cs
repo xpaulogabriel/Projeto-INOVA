@@ -382,6 +382,7 @@ public partial class ManutencaoPlanoKmViewModel : ObservableObject
 
         var planoId = MostrarVinculoPlano ? PlanoSelecionado?.Id : null;
         var tipoNormalizado = (TipoManutencaoSelecionado ?? "PREVENTIVA").Trim().ToUpperInvariant();
+        HistoricoManutencao? servicoSalvo = null;
 
         if (EhCriacao)
         {
@@ -402,7 +403,8 @@ public partial class ManutencaoPlanoKmViewModel : ObservableObject
             };
 
             var resp = await _supabaseClient.From<HistoricoManutencao>().Insert(novo);
-            await _db.SaveAsync(resp.Models.FirstOrDefault() ?? novo);
+            servicoSalvo = resp.Models.FirstOrDefault() ?? novo;
+            await _db.SaveAsync(servicoSalvo);
         }
         else if (_historicoEmEdicao != null)
         {
@@ -417,9 +419,16 @@ public partial class ManutencaoPlanoKmViewModel : ObservableObject
 
             await _supabaseClient.From<HistoricoManutencao>().Update(_historicoEmEdicao);
             await _db.SaveAsync(_historicoEmEdicao);
+            servicoSalvo = _historicoEmEdicao;
         }
 
         var veic = VeiculoSelecionado!.Model;
+        if (servicoSalvo != null)
+        {
+            var placa = veic.Placa?.ToUpperInvariant() ?? "Veículo";
+            await SincronizarDespesaManutencaoAsync(servicoSalvo, placa);
+        }
+
         if (kmRealizado > (veic.KmAcumulado ?? 0m))
         {
             veic.KmAcumulado = kmRealizado;
@@ -444,5 +453,77 @@ public partial class ManutencaoPlanoKmViewModel : ObservableObject
         var pagina = Application.Current?.Windows[0].Page;
         if (pagina != null)
             await pagina.DisplayAlertAsync(titulo, mensagem, "OK");
+    }
+
+    private async Task SincronizarDespesaManutencaoAsync(HistoricoManutencao servico, string placa)
+    {
+        var movs = await _db.GetAllAsync<Movimentacao>();
+        var existente = movs.FirstOrDefault(m =>
+            (m.Ativo ?? true) && m.HistoricoManutencaoId == servico.Id);
+
+        // Se o custo foi zerado na edição, inativa a despesa existente
+        if (servico.CustoTotal <= 0)
+        {
+            if (existente != null)
+            {
+                existente.Ativo = false;
+                await _supabaseClient.From<Movimentacao>().Update(existente);
+                await _db.SaveAsync(existente);
+            }
+            return;
+        }
+
+        if (existente != null)
+        {
+            existente.VeiculoId = servico.VeiculoId;
+            existente.Descricao = $"Manutenção {placa}: {servico.DescricaoServico}";
+            existente.Valor = servico.CustoTotal;
+            existente.DataVencimento = servico.DataRealizada.Date;
+            existente.DataPagamento = servico.DataRealizada.Date;
+
+            await _supabaseClient.From<Movimentacao>().Update(existente);
+            await _db.SaveAsync(existente);
+            return;
+        }
+
+        var categorias = await _db.GetAllAsync<Categoria>();
+        var catManut = categorias.FirstOrDefault(c =>
+            c.Nome.Contains("manut", StringComparison.OrdinalIgnoreCase))
+            ?? categorias.FirstOrDefault(c => !string.Equals(c.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
+
+        var formas = await _db.GetAllAsync<FormaPagamento>();
+        var formaPadrao = formas.FirstOrDefault();
+        if (catManut == null || formaPadrao == null) return;
+
+        string? usuarioId = null;
+        var emailLogado = _supabaseClient.Auth.CurrentUser?.Email;
+        if (!string.IsNullOrWhiteSpace(emailLogado))
+        {
+            var usuarios = await _db.GetAllAsync<Usuario>();
+            usuarioId = usuarios.FirstOrDefault(u =>
+                string.Equals(u.Email, emailLogado, StringComparison.OrdinalIgnoreCase))?.Id;
+        }
+
+        var mov = new Movimentacao
+        {
+            Id = Guid.NewGuid().ToString(),
+            CategoriaId = catManut.Id,
+            FormaPagamentoId = formaPadrao.Id,
+            UsuarioLancamentoId = usuarioId,
+            VeiculoId = servico.VeiculoId,
+            HistoricoManutencaoId = servico.Id,
+            Descricao = $"Manutenção {placa}: {servico.DescricaoServico}",
+            Valor = servico.CustoTotal,
+            Status = "PAGO",
+            DataVencimento = servico.DataRealizada.Date,
+            DataPagamento = servico.DataRealizada.Date,
+            Ativo = true,
+            CriadoEm = DateTime.UtcNow,
+            Sincronizado = true,
+            PrecisaAtualizar = false
+        };
+
+        var resp = await _supabaseClient.From<Movimentacao>().Insert(mov);
+        await _db.SaveAsync(resp.Models.FirstOrDefault() ?? mov);
     }
 }

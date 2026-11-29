@@ -99,4 +99,9 @@ public partial class FinanceiroPage : ContentPage
         if ((sender as BindableObject)?.BindingContext is FinanciamentoItem item)
             _viewModel.ExcluirFinanciamentoCommand.Execute(item);
     }
+    private void OnQuitarAntecipadoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is FinanciamentoItem item)
+            _viewModel.QuitarAntecipadoCommand.Execute(item);
+    }
 }

@@ -75,5 +75,12 @@ namespace InovaLog.Models
         [SQLite.Column("ativo")]
         [Postgrest.Attributes.Column("ativo")]
         public bool? Ativo { get; set; } = true;
+        [SQLite.Column("veiculo_id")]
+        [Postgrest.Attributes.Column("veiculo_id")]
+        public string? VeiculoId { get; set; }
+
+        [SQLite.Column("historico_manutencao_id")]
+        [Postgrest.Attributes.Column("historico_manutencao_id")]
+        public string? HistoricoManutencaoId { get; set; }
     }
 }

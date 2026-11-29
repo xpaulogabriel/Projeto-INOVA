@@ -80,12 +80,13 @@ public static class MauiProgram
 
         // 5. Registro de Banco offline e Sincronização
         builder.Services.AddSingleton<DatabaseService>();
-        builder.Services.AddSingleton(provider =>
-            new SyncService(
-                provider.GetRequiredService<DatabaseService>(),
-                new HttpClient(),
-                Secrets.SupabaseUrl,
-                Secrets.SupabaseKey));
+        builder.Services.AddSingleton<HttpClient>();
+        builder.Services.AddSingleton(sp => new SyncService(
+            sp.GetRequiredService<DatabaseService>(),
+            sp.GetRequiredService<HttpClient>(),
+            sp.GetRequiredService<Supabase.Client>(),
+            Secrets.SupabaseUrl,
+            Secrets.SupabaseKey));
 
         // 6. Relação de cadastro usuário
         builder.Services.AddTransient<CadastroUsuarioViewModel>();

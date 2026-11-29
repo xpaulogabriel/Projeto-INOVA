@@ -378,6 +378,33 @@ public partial class MotoristasViewModel : ObservableObject
                 await _db.SaveAsync(item.VeiculoOriginal);
             }
 
+            // Verifica se existe frete pendente vinculado a esta viagem
+            var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+            var fretePendente = (await _db.GetAllAsync<Movimentacao>())
+                .FirstOrDefault(m =>
+                    (m.Ativo ?? true) &&
+                    m.ViagemId == item.Id &&
+                    !string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase) &&
+                    categorias.TryGetValue(m.CategoriaId, out var cat) &&
+                    string.Equals(cat.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
+
+            if (fretePendente != null)
+            {
+                bool receberAgora = await pagina.DisplayAlertAsync(
+                    "Frete Pendente",
+                    $"Esta viagem possui um frete a receber de {fretePendente.Valor.ToString("C2", Pt)}. Deseja marcá-lo como RECEBIDO agora?",
+                    "Sim, marcar recebido",
+                    "Manter pendente");
+
+                if (receberAgora)
+                {
+                    fretePendente.Status = "PAGO";
+                    fretePendente.DataPagamento = DateTime.Today;
+                    await _supabaseClient.From<Movimentacao>().Update(fretePendente);
+                    await _db.SaveAsync(fretePendente);
+                }
+            }
+
             await ExibirAlerta("Viagem concluída", $"Distância percorrida: {distanciaReal.ToString("N0", Pt)} KM.");
             await CarregarDadosAsync();
         }
