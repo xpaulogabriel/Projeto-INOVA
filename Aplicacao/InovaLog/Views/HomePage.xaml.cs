@@ -15,12 +15,11 @@ public partial class HomePage : ContentPage
         BindingContext = _viewModel;
     }
 
-    // Sempre que a tela aparece, relê o perfil ativo e o status de conexão.
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
-        _viewModel.AtualizarSessao();
-        OrganizarAtalhos();
+        OrganizarAcoesRapidas();
+        await _viewModel.CarregarDashboardAsync();
         Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
     }
 
@@ -32,62 +31,56 @@ public partial class HomePage : ContentPage
 
     private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e)
     {
-        MainThread.BeginInvokeOnMainThread(() => _viewModel.AtualizarSessao());
+        MainThread.BeginInvokeOnMainThread(async () => await _viewModel.CarregarDashboardAsync());
     }
 
-    // Mostra só os atalhos que o perfil pode usar e arruma em 2 colunas, sem buracos.
-    private void OrganizarAtalhos()
+    // Exibe apenas as ações operacionais permitidas ao perfil e reorganiza em 2 colunas sem buracos.
+    private void OrganizarAcoesRapidas()
     {
-        AtalhoViagens.IsVisible = SessaoPerfil.TemAcesso(ModuloApp.Viagens);
-        AtalhoFrota.IsVisible = SessaoPerfil.TemAcesso(ModuloApp.Frota);
-        AtalhoFinanceiro.IsVisible = SessaoPerfil.TemAcesso(ModuloApp.Financeiro);
-        AtalhoConfig.IsVisible = SessaoPerfil.TemAcesso(ModuloApp.Configuracoes);
+        bool temViagens = SessaoPerfil.TemAcesso(ModuloApp.Viagens);
+        bool temFrota = SessaoPerfil.TemAcesso(ModuloApp.Frota);
+        bool temFinanceiro = SessaoPerfil.TemAcesso(ModuloApp.Financeiro);
+
+        AcaoGastoEstrada.IsVisible = temViagens;
+        AcaoNovaViagem.IsVisible = temViagens && (temFrota || temFinanceiro);
+        AcaoRevisao.IsVisible = temFrota;
+        AcaoLancamento.IsVisible = temFinanceiro;
+        AcaoNovaDivida.IsVisible = temFinanceiro && !temFrota;
 
         int posicao = 0;
-
-        foreach (var atalho in new[] { AtalhoViagens, AtalhoFrota, AtalhoFinanceiro, AtalhoConfig })
+        foreach (var acao in new[] { AcaoGastoEstrada, AcaoNovaViagem, AcaoRevisao, AcaoLancamento, AcaoNovaDivida })
         {
-            if (!atalho.IsVisible)
-                continue;
+            if (!acao.IsVisible) continue;
 
-            Grid.SetRow(atalho, posicao / 2);
-            Grid.SetColumn(atalho, posicao % 2);
+            Grid.SetRow(acao, posicao / 2);
+            Grid.SetColumn(acao, posicao % 2);
             posicao++;
         }
+
+        SecaoAcoesRapidas.IsVisible = posicao > 0;
     }
 
-    // Quando existir uma foto real do usuário, chame este método.
-    // Exemplo: DefinirFotoPerfil(ImageSource.FromFile("foto.png"));
-    // Passando null, a tela volta a mostrar as iniciais.
     public void DefinirFotoPerfil(ImageSource? foto)
     {
         FotoPerfil.Source = foto;
         FotoPerfil.IsVisible = foto != null;
     }
 
-    // Toque em um resultado da pesquisa rápida.
     private void OnResultadoTapped(object? sender, TappedEventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is ResultadoBusca resultado)
             _viewModel.AbrirResultadoCommand.Execute(resultado);
     }
 
-    // ==============================================================
-    // MÉTODOS ORIGINAIS DA HOMEPAGE (mantidos)
-    // ==============================================================
-
-    private async void NovaRota_Clicked(object sender, EventArgs e)
+    private void OnAlertaTapped(object? sender, TappedEventArgs e)
     {
-        await Shell.Current.GoToAsync(nameof(NovaRotaPage));
+        if ((sender as BindableObject)?.BindingContext is AlertaDashboardItem alerta)
+            _viewModel.AbrirAlertaCommand.Execute(alerta);
     }
 
-    private async void NovaDespesa_Clicked(object sender, EventArgs e)
+    private void OnAtividadeTapped(object? sender, TappedEventArgs e)
     {
-        await Shell.Current.GoToAsync(nameof(NovaDespesaPag));
-    }
-
-    private void Sair_Clicked(object sender, EventArgs e)
-    {
-        App.VoltarParaLogin();
+        if ((sender as BindableObject)?.BindingContext is AtividadeViagem atividade)
+            _viewModel.AbrirAtividadeCommand.Execute(atividade);
     }
 }

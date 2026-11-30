@@ -29,6 +29,11 @@ public class ViagemItem
     public string HodometroFinalTexto { get; init; } = string.Empty;
     public string RodadosTexto { get; init; } = string.Empty;
     public string TotalDespesasTexto { get; init; } = "R$ 0,00";
+    public string ValorFreteTexto { get; init; } = "R$ 0,00";
+    public string SaldoLiquidoTexto { get; init; } = "R$ 0,00";
+    public Color CorSaldoLiquido { get; init; } = Color.FromArgb("#10B981");
+    public bool MostrarFinanceiro { get; init; }
+    public bool MostrarFrete { get; init; }
     public string DataTexto { get; init; } = string.Empty;
 
     public bool EhEmAndamento { get; init; }
@@ -60,6 +65,7 @@ public class GrupoDespesaViagemItem
     public string VeiculoTexto { get; init; } = string.Empty;
     public string QuantidadeTexto { get; init; } = string.Empty;
     public string TotalTexto { get; init; } = string.Empty;
+    public Color CorTotal { get; init; } = Color.FromArgb("#EF4444");
     public string ResumoStatusTexto { get; init; } = string.Empty;
 }
 
@@ -151,8 +157,19 @@ public partial class MotoristasViewModel : ObservableObject
                 ? viagens
                 : viagens.Where(v => v.MotoristaId == motoristaLogadoId).ToList();
 
-            var gastosPorViagem = movimentacoes
-                .Where(m => !string.IsNullOrWhiteSpace(m.ViagemId))
+            bool podeVerFinanceiro = SessaoPerfil.TemAcesso(ModuloApp.Financeiro);
+
+            bool EhEntrada(Movimentacao m) =>
+                categorias.TryGetValue(m.CategoriaId, out var cat) &&
+                string.Equals(cat.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase);
+
+            var despesasPorViagem = movimentacoes
+                .Where(m => !string.IsNullOrWhiteSpace(m.ViagemId) && !EhEntrada(m))
+                .GroupBy(m => m.ViagemId)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Valor));
+
+            var receitasPorViagem = movimentacoes
+                .Where(m => !string.IsNullOrWhiteSpace(m.ViagemId) && EhEntrada(m))
                 .GroupBy(m => m.ViagemId)
                 .ToDictionary(g => g.Key, g => g.Sum(x => x.Valor));
 
@@ -181,10 +198,12 @@ public partial class MotoristasViewModel : ObservableObject
                 var ehRetorno = (v.TipoViagem ?? "").Contains("RETORNO", StringComparison.OrdinalIgnoreCase);
                 var ehAndamento = string.Equals(v.Status, "EM_ANDAMENTO", StringComparison.OrdinalIgnoreCase);
                 var codigoCurto = v.NumeroViagem.HasValue && v.NumeroViagem.Value > 0
-    ? $"VG-{v.NumeroViagem.Value}"
-    : "VG";
+                    ? $"VG-{v.NumeroViagem.Value}"
+                    : "VG";
 
-                gastosPorViagem.TryGetValue(v.Id, out var totalGastos);
+                despesasPorViagem.TryGetValue(v.Id, out var totalDespesas);
+                receitasPorViagem.TryGetValue(v.Id, out var totalFrete);
+                var saldoLiquido = totalFrete - totalDespesas;
 
                 var desvioTexto = v.DesvioKm.HasValue && v.DesvioKm.Value != 0
                     ? $" ({(v.DesvioKm.Value > 0 ? "+" : "")}{v.DesvioKm.Value.ToString("N0", Pt)} KM desvio)"
@@ -208,7 +227,12 @@ public partial class MotoristasViewModel : ObservableObject
                     RodadosTexto = v.DistanciaRealKm.HasValue
                         ? $"Rodados: {v.DistanciaRealKm.Value.ToString("N0", Pt)} KM{desvioTexto}"
                         : string.Empty,
-                    TotalDespesasTexto = totalGastos.ToString("C2", Pt),
+                    TotalDespesasTexto = totalDespesas.ToString("C2", Pt),
+                    ValorFreteTexto = totalFrete.ToString("C2", Pt),
+                    SaldoLiquidoTexto = saldoLiquido.ToString("C2", Pt),
+                    CorSaldoLiquido = saldoLiquido >= 0 ? Color.FromArgb("#10B981") : Color.FromArgb("#EF4444"),
+                    MostrarFinanceiro = podeVerFinanceiro,
+                    MostrarFrete = podeVerFinanceiro && totalFrete > 0,
                     DataTexto = v.DataFim.HasValue ? $"Finalizada em {v.DataFim.Value.ToLocalTime():dd/MM/yyyy}" : string.Empty,
                     EhEmAndamento = ehAndamento,
                     ModelOriginal = v,
@@ -221,14 +245,18 @@ public partial class MotoristasViewModel : ObservableObject
                     _todasConcluidas.Add(item);
             }
 
-            // Despesas vinculadas às viagens visíveis
+            // Movimentações vinculadas às viagens visíveis
             var idsViagensVisiveis = viagensFiltradasPerfil.Select(v => v.Id).ToHashSet();
             var mapaViagens = viagensFiltradasPerfil.ToDictionary(v => v.Id, v => v);
 
+            // Motorista vê apenas despesas; Gestor/Financeiro vê entradas + saídas com saldo líquido
+            var movsParaAba = movimentacoes.Where(x =>
+                !string.IsNullOrWhiteSpace(x.ViagemId) &&
+                idsViagensVisiveis.Contains(x.ViagemId) &&
+                (podeVerFinanceiro || !EhEntrada(x)));
+
             GruposDespesas.Clear();
-            var grupos = movimentacoes
-                .Where(x => !string.IsNullOrWhiteSpace(x.ViagemId) && idsViagensVisiveis.Contains(x.ViagemId))
-                .GroupBy(x => x.ViagemId);
+            var grupos = movsParaAba.GroupBy(x => x.ViagemId);
 
             foreach (var g in grupos.OrderByDescending(gr => gr.Max(m => m.DataVencimento)))
             {
@@ -237,21 +265,44 @@ public partial class MotoristasViewModel : ObservableObject
                 var placa = vig != null && veiculos.TryGetValue(vig.VeiculoId ?? "", out var vc) ? vc.Placa.ToUpperInvariant() : "Veículo";
                 var trajeto = vig != null && rotas.TryGetValue(vig.RotaId ?? "", out var rt) ? $"{rt.CidadeOrigem} → {rt.CidadeDestino}" : "Rota";
 
-                var total = g.Sum(x => x.Valor);
-                var pagas = g.Where(x => string.Equals(x.Status, "PAGO", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Valor);
-                var pendentes = total - pagas;
                 var qtd = g.Count();
 
-                GruposDespesas.Add(new GrupoDespesaViagemItem
+                if (podeVerFinanceiro)
                 {
-                    ViagemId = g.Key,
-                    CodigoViagem = cod,
-                    Trajeto = trajeto,
-                    VeiculoTexto = placa,
-                    QuantidadeTexto = qtd == 1 ? "1 despesa lançada" : $"{qtd} despesas lançadas",
-                    TotalTexto = total.ToString("C2", Pt),
-                    ResumoStatusTexto = $"Pago: {pagas.ToString("C2", Pt)} • Pendente: {pendentes.ToString("C2", Pt)}"
-                });
+                    var receitas = g.Where(EhEntrada).Sum(x => x.Valor);
+                    var despesas = g.Where(x => !EhEntrada(x)).Sum(x => x.Valor);
+                    var saldo = receitas - despesas;
+
+                    GruposDespesas.Add(new GrupoDespesaViagemItem
+                    {
+                        ViagemId = g.Key,
+                        CodigoViagem = cod,
+                        Trajeto = trajeto,
+                        VeiculoTexto = placa,
+                        QuantidadeTexto = qtd == 1 ? "1 movimentação" : $"{qtd} movimentações",
+                        TotalTexto = saldo >= 0 ? $"+ {saldo.ToString("C2", Pt)}" : saldo.ToString("C2", Pt),
+                        CorTotal = saldo >= 0 ? Color.FromArgb("#10B981") : Color.FromArgb("#EF4444"),
+                        ResumoStatusTexto = $"Receitas: + {receitas.ToString("C2", Pt)} • Despesas: - {despesas.ToString("C2", Pt)}"
+                    });
+                }
+                else
+                {
+                    var totalDesp = g.Sum(x => x.Valor);
+                    var pagas = g.Where(x => string.Equals(x.Status, "PAGO", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Valor);
+                    var pendentes = totalDesp - pagas;
+
+                    GruposDespesas.Add(new GrupoDespesaViagemItem
+                    {
+                        ViagemId = g.Key,
+                        CodigoViagem = cod,
+                        Trajeto = trajeto,
+                        VeiculoTexto = placa,
+                        QuantidadeTexto = qtd == 1 ? "1 despesa lançada" : $"{qtd} despesas lançadas",
+                        TotalTexto = totalDesp.ToString("C2", Pt),
+                        CorTotal = Color.FromArgb("#EF4444"),
+                        ResumoStatusTexto = $"Pago: {pagas.ToString("C2", Pt)} • Pendente: {pendentes.ToString("C2", Pt)}"
+                    });
+                }
             }
 
             _exibidasConcluidas = TamanhoPagina;
@@ -378,30 +429,33 @@ public partial class MotoristasViewModel : ObservableObject
                 await _db.SaveAsync(item.VeiculoOriginal);
             }
 
-            // Verifica se existe frete pendente vinculado a esta viagem
-            var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
-            var fretePendente = (await _db.GetAllAsync<Movimentacao>())
-                .FirstOrDefault(m =>
-                    (m.Ativo ?? true) &&
-                    m.ViagemId == item.Id &&
-                    !string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase) &&
-                    categorias.TryGetValue(m.CategoriaId, out var cat) &&
-                    string.Equals(cat.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
-
-            if (fretePendente != null)
+            // Verifica se existe frete pendente vinculado a esta viagem (somente para quem tem acesso financeiro)
+            if (SessaoPerfil.TemAcesso(ModuloApp.Financeiro))
             {
-                bool receberAgora = await pagina.DisplayAlertAsync(
-                    "Frete Pendente",
-                    $"Esta viagem possui um frete a receber de {fretePendente.Valor.ToString("C2", Pt)}. Deseja marcá-lo como RECEBIDO agora?",
-                    "Sim, marcar recebido",
-                    "Manter pendente");
+                var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+                var fretePendente = (await _db.GetAllAsync<Movimentacao>())
+                    .FirstOrDefault(m =>
+                        (m.Ativo ?? true) &&
+                        m.ViagemId == item.Id &&
+                        !string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase) &&
+                        categorias.TryGetValue(m.CategoriaId, out var cat) &&
+                        string.Equals(cat.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
 
-                if (receberAgora)
+                if (fretePendente != null)
                 {
-                    fretePendente.Status = "PAGO";
-                    fretePendente.DataPagamento = DateTime.Today;
-                    await _supabaseClient.From<Movimentacao>().Update(fretePendente);
-                    await _db.SaveAsync(fretePendente);
+                    bool receberAgora = await pagina.DisplayAlertAsync(
+                        "Frete Pendente",
+                        $"Esta viagem possui um frete a receber de {fretePendente.Valor.ToString("C2", Pt)}. Deseja marcá-lo como RECEBIDO agora?",
+                        "Sim, marcar recebido",
+                        "Manter pendente");
+
+                    if (receberAgora)
+                    {
+                        fretePendente.Status = "PAGO";
+                        fretePendente.DataPagamento = DateTime.Today;
+                        await _supabaseClient.From<Movimentacao>().Update(fretePendente);
+                        await _db.SaveAsync(fretePendente);
+                    }
                 }
             }
 

@@ -58,6 +58,8 @@ public partial class NovaViagemViewModel : ObservableObject
 
     public bool EhCriacao => string.Equals(Modo, "criar", StringComparison.OrdinalIgnoreCase);
     public bool EhInspecao => string.Equals(Modo, "inspecionar", StringComparison.OrdinalIgnoreCase);
+    public bool PodeVerFinanceiro => SessaoPerfil.TemAcesso(ModuloApp.Financeiro);
+    public bool MostrarSecaoFrete => EhIdaComCarga && PodeVerFinanceiro;
     public bool PodeEditar => !EhInspecao;
     public bool MostrarBotaoSalvar => !EhInspecao;
     public bool PodeSalvar => !EstaSalvando && !EhInspecao;
@@ -87,6 +89,7 @@ public partial class NovaViagemViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(EhRetornoVazio));
         OnPropertyChanged(nameof(EhIdaComCarga));
+        OnPropertyChanged(nameof(MostrarSecaoFrete));
     }
 
     partial void OnAlertaCnhChanged(string value) => OnPropertyChanged(nameof(TemAlertaCnh));
@@ -141,6 +144,8 @@ public partial class NovaViagemViewModel : ObservableObject
     public async Task InicializarAsync()
     {
         await PopularListasDoCacheAsync();
+        OnPropertyChanged(nameof(PodeVerFinanceiro));
+        OnPropertyChanged(nameof(MostrarSecaoFrete));
 
         try
         {
@@ -272,17 +277,20 @@ public partial class NovaViagemViewModel : ObservableObject
         ViagemIdaSelecionada = ViagensIda.FirstOrDefault(v => v.Id == _viagemEmEdicao.ViagemOrigemId) ?? ViagensIda.FirstOrDefault();
         HodometroInicialTexto = _viagemEmEdicao.HodometroInicial.ToString("0.##", Pt);
 
-        var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
-        var movsViagem = (await _db.GetAllAsync<Movimentacao>()).Where(m => m.ViagemId == id);
-
-        _freteEmEdicao = movsViagem.FirstOrDefault(m =>
-            categorias.TryGetValue(m.CategoriaId, out var c) &&
-            string.Equals(c.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
-
-        if (_freteEmEdicao != null)
+        if (PodeVerFinanceiro)
         {
-            ValorFreteTexto = _freteEmEdicao.Valor.ToString("0.00", Pt);
-            StatusFreteIndex = string.Equals(_freteEmEdicao.Status, "PAGO", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+            var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+            var movsViagem = (await _db.GetAllAsync<Movimentacao>()).Where(m => (m.Ativo ?? true) && m.ViagemId == id);
+
+            _freteEmEdicao = movsViagem.FirstOrDefault(m =>
+                categorias.TryGetValue(m.CategoriaId, out var c) &&
+                string.Equals(c.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
+
+            if (_freteEmEdicao != null)
+            {
+                ValorFreteTexto = _freteEmEdicao.Valor.ToString("0.00", Pt);
+                StatusFreteIndex = string.Equals(_freteEmEdicao.Status, "PAGO", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+            }
         }
     }
 
@@ -383,7 +391,7 @@ public partial class NovaViagemViewModel : ObservableObject
 
     private async Task SalvarFreteViagemAsync(Viagem viagem)
     {
-        if (!EhIdaComCarga || string.IsNullOrWhiteSpace(ValorFreteTexto))
+        if (!PodeVerFinanceiro || !EhIdaComCarga || string.IsNullOrWhiteSpace(ValorFreteTexto))
             return;
 
         var limpo = ValorFreteTexto.Trim().Replace("R$", "").Replace(".", "").Replace(",", ".").Trim();
@@ -427,6 +435,7 @@ public partial class NovaViagemViewModel : ObservableObject
                 Status = pago ? "PAGO" : "PENDENTE",
                 DataVencimento = DateTime.Today,
                 DataPagamento = pago ? DateTime.Today : null,
+                Ativo = true,
                 CriadoEm = DateTime.UtcNow,
                 Sincronizado = true,
                 PrecisaAtualizar = false

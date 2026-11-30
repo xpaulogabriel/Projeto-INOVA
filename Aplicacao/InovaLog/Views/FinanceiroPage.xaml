@@ -222,10 +222,9 @@
 
                     <!--  ABA 2: FINANCIAMENTOS  -->
                     <VerticalStackLayout x:Name="ConteudoFinanciamentos" IsVisible="False" Spacing="14">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                            <Label Grid.Column="0" FontFamily="PoppinsBold" FontSize="15" Text="{Binding Descricao}" TextColor="#0F172A" VerticalOptions="Center" />
-                            <Button Grid.Column="1" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnQuitarAntecipadoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" IsVisible="{Binding TemPendentes}" Text="Quitar" TextColor="#15803D" />
-                            <Button Grid.Column="2" Padding="10,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" Text="Inativar" TextColor="#DC2626" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Contratos e Financiamentos" TextColor="#0F172A" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaDividaClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA DÍVIDA" TextColor="White" VerticalOptions="Center" />
                         </Grid>
 
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Financiamentos}" Spacing="14">
@@ -236,9 +235,10 @@
                                 <DataTemplate x:DataType="vm:FinanciamentoItem">
                                     <Border Padding="16" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" StrokeThickness="1">
                                         <VerticalStackLayout Spacing="10">
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                <Label FontFamily="PoppinsBold" FontSize="15" Text="{Binding Descricao}" TextColor="#0F172A" VerticalOptions="Center" />
-                                                <Button Grid.Column="1" Padding="10,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" Text="Excluir" TextColor="#DC2626" />
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                                <Label Grid.Column="0" FontFamily="PoppinsBold" FontSize="15" Text="{Binding Descricao}" TextColor="#0F172A" VerticalOptions="Center" />
+                                                <Button Grid.Column="1" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnQuitarAntecipadoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" IsVisible="{Binding TemPendentes}" Text="Quitar" TextColor="#15803D" />
+                                                <Button Grid.Column="2" Padding="10,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" Text="Inativar" TextColor="#DC2626" />
                                             </Grid>
 
                                             <Label FontFamily="PoppinsMedium" FontSize="12" Text="{Binding ResumoValores}" TextColor="#334155" />
@@ -350,9 +350,8 @@
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
                         </Border>
-
-                    </VerticalStackLayout>
-                    <!--  RENTABILIDADE POR VEÍCULO (CENTRO DE CUSTO)  -->
+                        
+                        <!--  RENTABILIDADE POR VEÍCULO (CENTRO DE CUSTO)  -->
                     <Label FontFamily="PoppinsSemiBold" FontSize="16" Text="Rentabilidade por Veículo" TextColor="#0F172A" />
 
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding RentabilidadeVeiculos}" Spacing="8">
@@ -376,6 +375,7 @@
                                 </Border>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                     </VerticalStackLayout>
 
                 </VerticalStackLayout>

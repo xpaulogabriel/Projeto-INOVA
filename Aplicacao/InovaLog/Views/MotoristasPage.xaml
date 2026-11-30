@@ -27,7 +27,7 @@
             <Label FontFamily="PoppinsSemiBold" FontSize="22" Text="Viagens" TextColor="White" VerticalOptions="Center" />
         </Grid>
 
-        <!--  ABAS EM PÍLULA (MESMO PADRÃO DA FROTA)  -->
+        <!--  ABAS EM PÍLULA  -->
         <Grid Grid.Row="1" Padding="10,8" BackgroundColor="#F8F8F8" ColumnDefinitions="*,*,*" ColumnSpacing="6">
             <Border x:Name="AbaAndamento" Grid.Column="0" Padding="3,5" BackgroundColor="#1675F8" StrokeShape="RoundRectangle 18" StrokeThickness="0" VerticalOptions="Center">
                 <Border.GestureRecognizers>
@@ -47,7 +47,7 @@
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnDespesasTapped" />
                 </Border.GestureRecognizers>
-                <Label FontFamily="PoppinsMedium" FontSize="12" HorizontalTextAlignment="Center" Text="Despesas" TextColor="#64748B" VerticalTextAlignment="Center" />
+                <Label FontFamily="PoppinsMedium" FontSize="12" HorizontalTextAlignment="Center" Text="Movimentações" TextColor="#64748B" VerticalTextAlignment="Center" />
             </Border>
         </Grid>
 
@@ -105,9 +105,13 @@
                                                     <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding VeiculoTexto}" TextColor="#0F172A" />
                                                     <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding MotoristaTexto}" TextColor="#475569" />
                                                 </VerticalStackLayout>
-                                                <VerticalStackLayout Grid.Column="1" HorizontalOptions="End" VerticalOptions="Center">
-                                                    <Label FontFamily="PoppinsRegular" FontSize="11" HorizontalTextAlignment="End" Text="Despesas" TextColor="#64748B" />
-                                                    <Label FontFamily="PoppinsBold" FontSize="14" HorizontalTextAlignment="End" Text="{Binding TotalDespesasTexto}" TextColor="#EF4444" />
+                                                <VerticalStackLayout Grid.Column="1" HorizontalOptions="End" Spacing="2" VerticalOptions="Center">
+                                                    <VerticalStackLayout IsVisible="{Binding MostrarFrete}" Spacing="0">
+                                                        <Label FontFamily="PoppinsRegular" FontSize="10" HorizontalTextAlignment="End" Text="Frete" TextColor="#64748B" />
+                                                        <Label FontFamily="PoppinsBold" FontSize="13" HorizontalTextAlignment="End" Text="{Binding ValorFreteTexto}" TextColor="#10B981" />
+                                                    </VerticalStackLayout>
+                                                    <Label FontFamily="PoppinsRegular" FontSize="10" HorizontalTextAlignment="End" Text="Despesas" TextColor="#64748B" />
+                                                    <Label FontFamily="PoppinsBold" FontSize="13" HorizontalTextAlignment="End" Text="{Binding TotalDespesasTexto}" TextColor="#EF4444" />
                                                 </VerticalStackLayout>
                                             </Grid>
 
@@ -177,6 +181,22 @@
                                                             </FormattedString>
                                                         </Label.FormattedText>
                                                     </Label>
+                                                    <Label FontFamily="PoppinsSemiBold" FontSize="12" IsVisible="{Binding MostrarFrete}" TextColor="#10B981">
+                                                        <Label.FormattedText>
+                                                            <FormattedString>
+                                                                <Span Text="Frete: " TextColor="#64748B" />
+                                                                <Span Text="{Binding ValorFreteTexto}" />
+                                                            </FormattedString>
+                                                        </Label.FormattedText>
+                                                    </Label>
+                                                    <Label FontFamily="PoppinsBold" FontSize="12" IsVisible="{Binding MostrarFinanceiro}" TextColor="{Binding CorSaldoLiquido}">
+                                                        <Label.FormattedText>
+                                                            <FormattedString>
+                                                                <Span Text="Saldo líquido: " TextColor="#64748B" />
+                                                                <Span Text="{Binding SaldoLiquidoTexto}" />
+                                                            </FormattedString>
+                                                        </Label.FormattedText>
+                                                    </Label>
                                                 </VerticalStackLayout>
                                             </Border>
 
@@ -194,17 +214,16 @@
                         <Button BackgroundColor="#E0F2FE" Command="{Binding CarregarMaisConcluidasCommand}" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="12" HeightRequest="40" IsVisible="{Binding TemMaisConcluidas}" Text="Carregar mais viagens" TextColor="#2C63B1" />
                     </VerticalStackLayout>
 
-                    <!--  ABA 3: DESPESAS DE ESTRADA  -->
-                    <!--  ABA 3: DESPESAS DE ESTRADA  -->
+                    <!--  ABA 3: MOVIMENTAÇÕES POR VIAGEM  -->
                     <VerticalStackLayout x:Name="ConteudoDespesas" IsVisible="False" Spacing="14">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Despesas por Viagem" TextColor="#0F172A" VerticalOptions="Center" />
+                            <Label FontFamily="PoppinsSemiBold" FontSize="18" Text="Movimentações por Viagem" TextColor="#0F172A" VerticalOptions="Center" />
                             <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaDespesaClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA DESPESA" TextColor="White" VerticalOptions="Center" />
                         </Grid>
 
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding GruposDespesas}" Spacing="12">
                             <BindableLayout.EmptyView>
-                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhuma despesa vinculada a viagens." TextColor="#64748B" />
+                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhuma movimentação vinculada a viagens." TextColor="#64748B" />
                             </BindableLayout.EmptyView>
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:GrupoDespesaViagemItem">
@@ -215,7 +234,7 @@
                                                     <Label FontFamily="PoppinsBold" FontSize="16" Text="{Binding CodigoViagem}" TextColor="#0F172A" />
                                                     <Label FontFamily="PoppinsSemiBold" FontSize="13" Text="{Binding Trajeto}" TextColor="#334155" />
                                                 </VerticalStackLayout>
-                                                <Label Grid.Column="1" FontFamily="PoppinsBold" FontSize="16" Text="{Binding TotalTexto}" TextColor="#EF4444" VerticalOptions="Start" />
+                                                <Label Grid.Column="1" FontFamily="PoppinsBold" FontSize="16" Text="{Binding TotalTexto}" TextColor="{Binding CorTotal}" VerticalOptions="Start" />
                                             </Grid>
 
                                             <Label FontFamily="PoppinsRegular" FontSize="12" TextColor="#64748B">
