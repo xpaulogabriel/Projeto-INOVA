@@ -50,7 +50,17 @@
                     <Label FontFamily="PoppinsSemiBold" FontSize="15" Text="Placa (Mercosul / Antiga)" TextColor="#0F172A" VerticalOptions="Center" />
                 </HorizontalStackLayout>
                 <Border Margin="0,5,0,20" Padding="12,0" BackgroundColor="White" Stroke="#D1D5DB" StrokeShape="RoundRectangle 22" StrokeThickness="1">
-                    <Entry BackgroundColor="Transparent" ClearButtonVisibility="WhileEditing" FontFamily="PoppinsRegular" FontSize="14" Placeholder="Ex.: ABC1D23" PlaceholderColor="#94A3B8" Text="{Binding Placa}" TextColor="#334155" />
+                    <Entry
+                        BackgroundColor="Transparent"
+                        ClearButtonVisibility="WhileEditing"
+                        FontFamily="PoppinsRegular"
+                        FontSize="14"
+                        MaxLength="8"
+                        Placeholder="Ex.: ABC1D23 ou ABC-1234"
+                        PlaceholderColor="#94A3B8"
+                        Text="{Binding Placa}"
+                        TextColor="#334155"
+                        TextTransform="Uppercase" />
                 </Border>
 
                 <!--  MARCA  -->

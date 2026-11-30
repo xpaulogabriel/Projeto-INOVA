@@ -34,6 +34,10 @@ public partial class ExtratoViagemViewModel : ObservableObject
     [ObservableProperty] private string custoPorKmTexto = "—";
     [ObservableProperty] private bool carregando;
 
+    public bool PodeVerFinanceiro => SessaoPerfil.TemAcesso(ModuloApp.Financeiro);
+    public bool EhModoMotorista => !PodeVerFinanceiro;
+    public string TituloLista => PodeVerFinanceiro ? "Lançamentos da Viagem" : "Despesas da Viagem";
+
     public ExtratoViagemViewModel(DatabaseService db, Supabase.Client supabaseClient)
     {
         _db = db;
@@ -43,6 +47,10 @@ public partial class ExtratoViagemViewModel : ObservableObject
     public async Task CarregarAsync()
     {
         if (string.IsNullOrWhiteSpace(ViagemId)) return;
+
+        OnPropertyChanged(nameof(PodeVerFinanceiro));
+        OnPropertyChanged(nameof(EhModoMotorista));
+        OnPropertyChanged(nameof(TituloLista));
 
         Carregando = true;
         try
@@ -95,6 +103,8 @@ public partial class ExtratoViagemViewModel : ObservableObject
             TituloViagem = $"Extrato {cod}";
             SubtituloViagem = $"{placa} • {trajeto}{tagRetorno}";
 
+            bool podeVerFin = PodeVerFinanceiro;
+
             decimal totalReceita = 0;
             decimal totalDespesa = 0;
             decimal despesaPaga = 0;
@@ -105,6 +115,11 @@ public partial class ExtratoViagemViewModel : ObservableObject
             {
                 categorias.TryGetValue(m.CategoriaId, out var cat);
                 var ehEntrada = string.Equals(cat?.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase);
+
+                // Omite receitas (frete) para perfis sem permissão financeira
+                if (ehEntrada && !podeVerFin)
+                    continue;
+
                 var pago = string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase);
                 var ehDeRetorno = m.ViagemId != ViagemId;
 

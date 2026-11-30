@@ -90,6 +90,8 @@ public class RentabilidadeVeiculoItem
     public string ReceitasTexto { get; init; } = string.Empty;
     public string DespesasTexto { get; init; } = string.Empty;
     public string LucroTexto { get; init; } = string.Empty;
+    public string ConsumoMedioTexto { get; init; } = string.Empty;
+    public bool TemConsumo => !string.IsNullOrWhiteSpace(ConsumoMedioTexto);
     public Color CorLucro { get; init; } = Color.FromArgb("#15803D");
 }
 
@@ -1049,7 +1051,7 @@ public partial class FinanceiroViewModel : ObservableObject
             }
         }
 
-        // 4. Centro de Custo — Rentabilidade por Veículo (respeitando o escopo selecionado)
+        // 4. Centro de Custo — Rentabilidade e Consumo Médio (KM/L) por Veículo
         RentabilidadeVeiculos.Clear();
 
         var movsEscopo = ativas.Where(m => escopo switch
@@ -1060,7 +1062,7 @@ public partial class FinanceiroViewModel : ObservableObject
             _ => true
         }).ToList();
 
-        var acumulador = new Dictionary<string, (decimal Receita, decimal Despesa)>();
+        var acumulador = new Dictionary<string, (decimal Receita, decimal Despesa, decimal Litros)>();
 
         foreach (var m in movsEscopo)
         {
@@ -1080,7 +1082,39 @@ public partial class FinanceiroViewModel : ObservableObject
             acumulador.TryGetValue(veiculoId, out var atual);
             if (ehEntrada) atual.Receita += m.Valor;
             else atual.Despesa += m.Valor;
+
+            if ((m.QuantidadeLitros ?? 0m) > 0m)
+                atual.Litros += m.QuantidadeLitros!.Value;
+
             acumulador[veiculoId] = atual;
+        }
+
+        // Soma os KM rodados por veículo respeitando o mesmo escopo
+        var kmPorVeiculo = new Dictionary<string, decimal>();
+        foreach (var vg in _mapaViagens.Values)
+        {
+            if (string.IsNullOrWhiteSpace(vg.VeiculoId)) continue;
+
+            var dataVg = vg.DataInicio ?? vg.CriadoEm;
+            bool entraNoEscopo = escopo switch
+            {
+                "Mês Atual" => dataVg.HasValue &&
+                               dataVg.Value.Year == DateTime.Today.Year &&
+                               dataVg.Value.Month == DateTime.Today.Month,
+                "Somente Pagas" => string.Equals(vg.Status, "CONCLUIDA", StringComparison.OrdinalIgnoreCase),
+                _ => true
+            };
+
+            if (!entraNoEscopo) continue;
+
+            var km = vg.DistanciaRealKm.HasValue && vg.DistanciaRealKm.Value > 0
+                ? vg.DistanciaRealKm.Value
+                : ((vg.HodometroFinal ?? 0m) > vg.HodometroInicial ? vg.HodometroFinal!.Value - vg.HodometroInicial : 0m);
+
+            if (km <= 0) continue;
+
+            kmPorVeiculo.TryGetValue(vg.VeiculoId, out var kmAtual);
+            kmPorVeiculo[vg.VeiculoId] = kmAtual + km;
         }
 
         foreach (var par in acumulador.OrderByDescending(x => x.Value.Receita - x.Value.Despesa))
@@ -1089,16 +1123,152 @@ public partial class FinanceiroViewModel : ObservableObject
             var titulo = v != null ? $"{v.Placa.ToUpperInvariant()} • {v.Modelo}" : "Veículo";
             var lucro = par.Value.Receita - par.Value.Despesa;
 
+            kmPorVeiculo.TryGetValue(par.Key, out var kmTotal);
+            var consumoTexto = kmTotal > 0 && par.Value.Litros > 0
+                ? $"Consumo médio: {(kmTotal / par.Value.Litros).ToString("N2", Pt)} KM/L"
+                : string.Empty;
+
             RentabilidadeVeiculos.Add(new RentabilidadeVeiculoItem
             {
                 PlacaModelo = titulo,
                 ReceitasTexto = $"+ {par.Value.Receita.ToString("C2", Pt)}",
                 DespesasTexto = $"- {par.Value.Despesa.ToString("C2", Pt)}",
                 LucroTexto = lucro.ToString("C2", Pt),
+                ConsumoMedioTexto = consumoTexto,
                 CorLucro = lucro >= 0 ? Color.FromArgb("#15803D") : Color.FromArgb("#DC2626")
             });
         }
     }
+
+    [RelayCommand]
+    private async Task ExportarExtratoAsync()
+    {
+        var itens = _transacoesFiltradas.Where(t => t.EhAtivo).ToList();
+        if (itens.Count == 0)
+        {
+            await ExibirAlerta("Extrato vazio", "Não há lançamentos ativos no período selecionado para exportar.");
+            return;
+        }
+
+        var pagina = Application.Current?.Windows[0].Page;
+        if (pagina == null) return;
+
+        var escolha = await pagina.DisplayActionSheetAsync(
+            "Exportar Relatório Financeiro",
+            "Cancelar",
+            null,
+            "Planilha Excel (CSV)",
+            "Relatório em PDF");
+
+        if (escolha == "Planilha Excel (CSV)")
+            await ExportarExtratoCsvAsync();
+        else if (escolha == "Relatório em PDF")
+            await ExportarExtratoPdfAsync(itens);
+    }
+
+    private async Task ExportarExtratoPdfAsync(List<MovimentacaoItem> itens)
+    {
+        try
+        {
+            var nomeArquivo = $"Relatorio_Financeiro_InovaLog_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+            var caminho = Path.Combine(FileSystem.CacheDirectory, nomeArquivo);
+
+            const float largura = 595f; // A4
+            const float altura = 842f;
+            const float margem = 36f;
+
+            using var paintHeaderBg = new SKPaint { Color = SKColor.Parse("#2C63B1"), IsAntialias = true };
+            using var paintTitulo = new SKPaint { Color = SKColors.White, TextSize = 18, IsAntialias = true, Typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) };
+            using var paintSub = new SKPaint { Color = SKColor.Parse("#E0F2FE"), TextSize = 10, IsAntialias = true };
+            using var paintSecao = new SKPaint { Color = SKColor.Parse("#0F172A"), TextSize = 12, IsAntialias = true, Typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) };
+            using var paintTexto = new SKPaint { Color = SKColor.Parse("#334155"), TextSize = 9.5f, IsAntialias = true };
+            using var paintBold = new SKPaint { Color = SKColor.Parse("#0F172A"), TextSize = 9.5f, IsAntialias = true, Typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) };
+            using var paintVerde = new SKPaint { Color = SKColor.Parse("#15803D"), TextSize = 9.5f, IsAntialias = true, Typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) };
+            using var paintVermelho = new SKPaint { Color = SKColor.Parse("#DC2626"), TextSize = 9.5f, IsAntialias = true, Typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) };
+            using var paintLinha = new SKPaint { Color = SKColor.Parse("#E2E8F0"), StrokeWidth = 1 };
+            using var paintBox = new SKPaint { Color = SKColor.Parse("#F8FAFC"), IsAntialias = true };
+
+            using (var stream = File.Create(caminho))
+            using (var doc = SKDocument.CreatePdf(stream))
+            {
+                var canvas = doc.BeginPage(largura, altura);
+
+                // Cabeçalho azul
+                canvas.DrawRect(0, 0, largura, 74, paintHeaderBg);
+                canvas.DrawText("InovaLog — Relatório Financeiro", margem, 34, paintTitulo);
+                canvas.DrawText($"Período: {PeriodoTexto}   •   Emitido em: {DateTime.Now:dd/MM/yyyy HH:mm}", margem, 54, paintSub);
+
+                // Quadro de resumo
+                canvas.DrawRoundRect(margem, 90, largura - (margem * 2), 64, 8, 8, paintBox);
+                canvas.DrawText($"Saldo Realizado: {SaldoRealizadoTexto}", margem + 12, 112, paintSecao);
+                canvas.DrawText($"Receitas: {TotalReceitasTexto}", margem + 12, 134, paintVerde);
+                canvas.DrawText($"Despesas Gerais: {TotalDespesasGeraisTexto}", margem + 195, 134, paintVermelho);
+                canvas.DrawText($"Combustível: {TotalCombustivelTexto}", margem + 385, 134, paintBold);
+
+                // Cabeçalho da tabela
+                float y = 180f;
+                void DesenharCabecalhoTabela(SKCanvas c, float posY)
+                {
+                    c.DrawText("Data", margem, posY, paintBold);
+                    c.DrawText("Descrição", margem + 62, posY, paintBold);
+                    c.DrawText("Categoria", margem + 255, posY, paintBold);
+                    c.DrawText("Status", margem + 370, posY, paintBold);
+                    c.DrawText("Valor", margem + 450, posY, paintBold);
+                    c.DrawLine(margem, posY + 6, largura - margem, posY + 6, paintLinha);
+                }
+
+                DesenharCabecalhoTabela(canvas, y);
+                y += 22f;
+
+                foreach (var item in itens)
+                {
+                    if (y > altura - 50f)
+                    {
+                        doc.EndPage();
+                        canvas = doc.BeginPage(largura, altura);
+                        y = 46f;
+                        DesenharCabecalhoTabela(canvas, y);
+                        y += 22f;
+                    }
+
+                    var m = item.ModelOriginal;
+                    _mapaCategorias.TryGetValue(m.CategoriaId, out var cat);
+
+                    var desc = Truncar(item.Descricao, 34);
+                    var nomeCat = Truncar(cat?.Nome ?? "Geral", 20);
+
+                    canvas.DrawText(m.DataVencimento.ToString("dd/MM/yyyy"), margem, y, paintTexto);
+                    canvas.DrawText(desc, margem + 62, y, paintTexto);
+                    canvas.DrawText(nomeCat, margem + 255, y, paintTexto);
+                    canvas.DrawText(item.StatusTexto, margem + 370, y, paintTexto);
+                    canvas.DrawText(item.ValorTexto, margem + 450, y, item.EhEntrada ? paintVerde : paintVermelho);
+
+                    canvas.DrawLine(margem, y + 6, largura - margem, y + 6, paintLinha);
+                    y += 20f;
+                }
+
+                doc.EndPage();
+                doc.Close();
+            }
+
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = $"Relatório Financeiro PDF ({PeriodoTexto})",
+                File = new ShareFile(caminho)
+            });
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro ao gerar PDF", $"Não foi possível gerar o PDF: {ex.Message}");
+        }
+    }
+
+    private static string Truncar(string? texto, int max)
+    {
+        var t = (texto ?? string.Empty).Trim();
+        return t.Length <= max ? t : t[..(max - 1)] + "…";
+    }
+
     [RelayCommand]
     private async Task ExportarExtratoCsvAsync()
     {

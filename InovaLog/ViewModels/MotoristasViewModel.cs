@@ -76,6 +76,7 @@ public partial class MotoristasViewModel : ObservableObject
 
     private readonly DatabaseService _db;
     private readonly Supabase.Client _supabaseClient;
+    private readonly SyncService _syncService;
 
     private List<ViagemItem> _todasAndamento = new();
     private List<ViagemItem> _todasConcluidas = new();
@@ -94,10 +95,11 @@ public partial class MotoristasViewModel : ObservableObject
     [ObservableProperty] private bool temMaisDespesas;
     [ObservableProperty] private bool carregando;
 
-    public MotoristasViewModel(DatabaseService db, Supabase.Client supabaseClient)
+    public MotoristasViewModel(DatabaseService db, Supabase.Client supabaseClient, SyncService syncService)
     {
         _db = db;
         _supabaseClient = supabaseClient;
+        _syncService = syncService;
     }
 
     partial void OnBuscaViagemChanged(string value) => AplicarFiltros();
@@ -110,6 +112,11 @@ public partial class MotoristasViewModel : ObservableObject
             if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
                 _supabaseClient.Auth.CurrentSession != null)
             {
+                // Sobe alterações salvas offline antes de atualizar o cache local
+                await _syncService.PushTabelaAsync<Veiculo>("veiculos");
+                await _syncService.PushTabelaAsync<Viagem>("viagens");
+                await _syncService.PushTabelaAsync<Movimentacao>("movimentacoes");
+
                 var respViagens = await _supabaseClient.From<Viagem>().Get();
                 var respVeiculos = await _supabaseClient.From<Veiculo>().Get();
                 var respRotas = await _supabaseClient.From<Rota>().Get();
@@ -376,12 +383,6 @@ public partial class MotoristasViewModel : ObservableObject
     {
         if (item == null) return;
 
-        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-        {
-            await ExibirAlerta("Sem conexão", "Conecte-se à internet para finalizar a viagem.");
-            return;
-        }
-
         var pagina = Application.Current?.Windows[0].Page;
         if (pagina == null) return;
 
@@ -407,6 +408,9 @@ public partial class MotoristasViewModel : ObservableObject
 
         try
         {
+            bool online = Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
+                          _supabaseClient.Auth.CurrentSession != null;
+
             var distanciaReal = kmFinal - item.ModelOriginal.HodometroInicial;
             var desvio = distanciaReal - item.ModelOriginal.DistanciaEstimadaKm;
 
@@ -416,50 +420,77 @@ public partial class MotoristasViewModel : ObservableObject
             item.ModelOriginal.DataFim = DateTime.UtcNow;
             item.ModelOriginal.Status = "CONCLUIDA";
 
-            await _supabaseClient.From<Viagem>().Update(item.ModelOriginal);
-            await _db.SaveAsync(item.ModelOriginal);
-
             if (item.VeiculoOriginal != null)
             {
                 if (kmFinal > (item.VeiculoOriginal.KmAcumulado ?? 0m))
                     item.VeiculoOriginal.KmAcumulado = kmFinal;
 
                 item.VeiculoOriginal.Status = "Disponível";
-                await _supabaseClient.From<Veiculo>().Update(item.VeiculoOriginal);
-                await _db.SaveAsync(item.VeiculoOriginal);
             }
 
-            // Verifica se existe frete pendente vinculado a esta viagem (somente para quem tem acesso financeiro)
-            if (SessaoPerfil.TemAcesso(ModuloApp.Financeiro))
+            if (online)
             {
-                var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
-                var fretePendente = (await _db.GetAllAsync<Movimentacao>())
-                    .FirstOrDefault(m =>
-                        (m.Ativo ?? true) &&
-                        m.ViagemId == item.Id &&
-                        !string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase) &&
-                        categorias.TryGetValue(m.CategoriaId, out var cat) &&
-                        string.Equals(cat.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
+                item.ModelOriginal.Sincronizado = true;
+                item.ModelOriginal.PrecisaAtualizar = false;
+                await _supabaseClient.From<Viagem>().Update(item.ModelOriginal);
+                await _db.SaveAsync(item.ModelOriginal);
 
-                if (fretePendente != null)
+                if (item.VeiculoOriginal != null)
                 {
-                    bool receberAgora = await pagina.DisplayAlertAsync(
-                        "Frete Pendente",
-                        $"Esta viagem possui um frete a receber de {fretePendente.Valor.ToString("C2", Pt)}. Deseja marcá-lo como RECEBIDO agora?",
-                        "Sim, marcar recebido",
-                        "Manter pendente");
+                    item.VeiculoOriginal.Sincronizado = true;
+                    item.VeiculoOriginal.PrecisaAtualizar = false;
+                    await _supabaseClient.From<Veiculo>().Update(item.VeiculoOriginal);
+                    await _db.SaveAsync(item.VeiculoOriginal);
+                }
 
-                    if (receberAgora)
+                // Verifica se existe frete pendente vinculado a esta viagem (somente para quem tem acesso financeiro)
+                if (SessaoPerfil.TemAcesso(ModuloApp.Financeiro))
+                {
+                    var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
+                    var fretePendente = (await _db.GetAllAsync<Movimentacao>())
+                        .FirstOrDefault(m =>
+                            (m.Ativo ?? true) &&
+                            m.ViagemId == item.Id &&
+                            !string.Equals(m.Status, "PAGO", StringComparison.OrdinalIgnoreCase) &&
+                            categorias.TryGetValue(m.CategoriaId, out var cat) &&
+                            string.Equals(cat.Tipo, "ENTRADA", StringComparison.OrdinalIgnoreCase));
+
+                    if (fretePendente != null)
                     {
-                        fretePendente.Status = "PAGO";
-                        fretePendente.DataPagamento = DateTime.Today;
-                        await _supabaseClient.From<Movimentacao>().Update(fretePendente);
-                        await _db.SaveAsync(fretePendente);
+                        bool receberAgora = await pagina.DisplayAlertAsync(
+                            "Frete Pendente",
+                            $"Esta viagem possui um frete a receber de {fretePendente.Valor.ToString("C2", Pt)}. Deseja marcá-lo como RECEBIDO agora?",
+                            "Sim, marcar recebido",
+                            "Manter pendente");
+
+                        if (receberAgora)
+                        {
+                            fretePendente.Status = "PAGO";
+                            fretePendente.DataPagamento = DateTime.Today;
+                            await _supabaseClient.From<Movimentacao>().Update(fretePendente);
+                            await _db.SaveAsync(fretePendente);
+                        }
                     }
                 }
+
+                await ExibirAlerta("Viagem concluída", $"Distância percorrida: {distanciaReal.ToString("N0", Pt)} KM.");
+            }
+            else
+            {
+                item.ModelOriginal.PrecisaAtualizar = true;
+                await _db.SaveAsync(item.ModelOriginal);
+
+                if (item.VeiculoOriginal != null)
+                {
+                    item.VeiculoOriginal.PrecisaAtualizar = true;
+                    await _db.SaveAsync(item.VeiculoOriginal);
+                }
+
+                await ExibirAlerta(
+                    "Finalizada Offline",
+                    $"Distância percorrida: {distanciaReal.ToString("N0", Pt)} KM.\nOs dados foram salvos no aparelho e serão sincronizados automaticamente quando a internet voltar.");
             }
 
-            await ExibirAlerta("Viagem concluída", $"Distância percorrida: {distanciaReal.ToString("N0", Pt)} KM.");
             await CarregarDadosAsync();
         }
         catch (Exception ex)

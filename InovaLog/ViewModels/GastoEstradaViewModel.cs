@@ -382,11 +382,19 @@ public partial class GastoEstradaViewModel : ObservableObject
                     string.Equals(u.Email, emailLogado, StringComparison.OrdinalIgnoreCase))?.Id;
             }
 
+            bool online = Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
+                          _supabaseClient.Auth.CurrentSession != null;
+
             if (EhCriacao)
             {
+                var idMov = Guid.NewGuid().ToString();
+                var urlComprovante = online
+                    ? await FazerUploadComprovanteAsync(idMov, CaminhoComprovanteLocal)
+                    : CaminhoComprovanteLocal;
+
                 var nova = new Movimentacao
                 {
-                    Id = Guid.NewGuid().ToString(),
+                    Id = idMov,
                     CategoriaId = CategoriaSelecionada.Id,
                     FormaPagamentoId = FormaPagamentoSelecionada.Id,
                     UsuarioLancamentoId = usuarioId,
@@ -395,17 +403,17 @@ public partial class GastoEstradaViewModel : ObservableObject
                     Valor = valor,
                     QuantidadeLitros = litros,
                     PrecoLitro = precoLitro,
-                    ComprovanteUrl = CaminhoComprovanteLocal,
+                    ComprovanteUrl = urlComprovante,
                     Status = EhPago ? "PAGO" : "PENDENTE",
                     DataVencimento = DataDespesa.Date,
                     DataPagamento = EhPago ? DataPagamento.Date : null,
+                    Ativo = true,
                     CriadoEm = DateTime.UtcNow,
-                    Sincronizado = false,
+                    Sincronizado = online,
                     PrecisaAtualizar = false
                 };
 
-                if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
-                    _supabaseClient.Auth.CurrentSession != null)
+                if (online)
                 {
                     var resp = await _supabaseClient.From<Movimentacao>().Insert(nova);
                     var salva = resp.Models.FirstOrDefault() ?? nova;
@@ -416,24 +424,28 @@ public partial class GastoEstradaViewModel : ObservableObject
                 else
                 {
                     await _db.SaveAsync(nova);
-                    await ExibirAlerta("Salvo offline", "Sem conexão no momento. A despesa foi salva localmente no aparelho.");
+                    await ExibirAlerta("Salvo Offline", "Sem sinal no momento. A despesa e o comprovante foram salvos no aparelho e serão sincronizados automaticamente quando a internet voltar.");
                 }
             }
             else if (_despesaEmEdicao != null)
             {
+                var urlComprovante = online
+                    ? await FazerUploadComprovanteAsync(_despesaEmEdicao.Id, CaminhoComprovanteLocal)
+                    : CaminhoComprovanteLocal;
+
                 _despesaEmEdicao.CategoriaId = CategoriaSelecionada.Id;
                 _despesaEmEdicao.FormaPagamentoId = FormaPagamentoSelecionada.Id;
                 _despesaEmEdicao.ViagemId = ViagemSelecionada.Id;
                 _despesaEmEdicao.Descricao = Descricao.Trim();
                 _despesaEmEdicao.Valor = valor;
                 _despesaEmEdicao.QuantidadeLitros = litros;
-                _despesaEmEdicao.ComprovanteUrl = CaminhoComprovanteLocal;
+                _despesaEmEdicao.PrecoLitro = precoLitro;
+                _despesaEmEdicao.ComprovanteUrl = urlComprovante;
                 _despesaEmEdicao.Status = EhPago ? "PAGO" : "PENDENTE";
                 _despesaEmEdicao.DataVencimento = DataDespesa.Date;
                 _despesaEmEdicao.DataPagamento = EhPago ? DataPagamento.Date : null;
 
-                if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet &&
-                    _supabaseClient.Auth.CurrentSession != null)
+                if (online)
                 {
                     await _supabaseClient.From<Movimentacao>().Update(_despesaEmEdicao);
                     _despesaEmEdicao.Sincronizado = true;
@@ -445,7 +457,7 @@ public partial class GastoEstradaViewModel : ObservableObject
                 {
                     _despesaEmEdicao.PrecisaAtualizar = true;
                     await _db.SaveAsync(_despesaEmEdicao);
-                    await ExibirAlerta("Salvo offline", "Alteração salva localmente no aparelho.");
+                    await ExibirAlerta("Atualizado Offline", "Alteração salva localmente e será enviada assim que o sinal voltar.");
                 }
             }
 
@@ -458,6 +470,54 @@ public partial class GastoEstradaViewModel : ObservableObject
         finally
         {
             EstaSalvando = false;
+        }
+    }
+
+    private async Task<string?> FazerUploadComprovanteAsync(string movimentacaoId, string? caminhoAtual)
+    {
+        if (string.IsNullOrWhiteSpace(caminhoAtual))
+            return null;
+
+        if (caminhoAtual.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return caminhoAtual;
+
+        if (!File.Exists(caminhoAtual))
+            return null;
+
+        var extensao = Path.GetExtension(caminhoAtual);
+        if (string.IsNullOrWhiteSpace(extensao)) extensao = ".jpg";
+
+        var nomeRemoto = $"{movimentacaoId}{extensao.ToLowerInvariant()}";
+        var bytes = await File.ReadAllBytesAsync(caminhoAtual);
+
+        await _supabaseClient.Storage
+            .From("comprovantes")
+            .Upload(bytes, nomeRemoto, new Supabase.Storage.FileOptions
+            {
+                Upsert = true,
+                ContentType = extensao.Equals(".png", StringComparison.OrdinalIgnoreCase)
+                    ? "image/png"
+                    : "image/jpeg"
+            });
+
+        return _supabaseClient.Storage.From("comprovantes").GetPublicUrl(nomeRemoto);
+    }
+
+    [RelayCommand]
+    private async Task AbrirComprovanteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(CaminhoComprovanteLocal)) return;
+
+        try
+        {
+            if (CaminhoComprovanteLocal.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                await Launcher.Default.OpenAsync(new Uri(CaminhoComprovanteLocal));
+            else if (File.Exists(CaminhoComprovanteLocal))
+                await Launcher.Default.OpenAsync(new OpenFileRequest("Comprovante", new ReadOnlyFile(CaminhoComprovanteLocal)));
+        }
+        catch (Exception ex)
+        {
+            await ExibirAlerta("Erro", $"Não foi possível abrir o comprovante: {ex.Message}");
         }
     }
 

@@ -150,7 +150,7 @@
                         <!--  CABEÇALHO DE LANÇAMENTOS + BOTÃO NOVO  -->
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                             <Label Grid.Column="0" FontFamily="PoppinsSemiBold" FontSize="18" Text="Lançamentos" TextColor="#0F172A" VerticalOptions="Center" />
-                            <Button Grid.Column="1" Padding="10,0" BackgroundColor="#E0F2FE" Command="{Binding ExportarExtratoCsvCommand}" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="38" Text="Exportar" TextColor="#2C63B1" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Padding="10,0" BackgroundColor="#E0F2FE" Command="{Binding ExportarExtratoCommand}" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="38" Text="Exportar" TextColor="#2C63B1" VerticalOptions="Center" />
                             <Button Grid.Column="2" Padding="12,0" BackgroundColor="#1D61D2" Clicked="OnNovoLancamentoClicked" CornerRadius="10" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="38" Text="+ NOVO" TextColor="White" VerticalOptions="Center" />
                         </Grid>
 
@@ -315,6 +315,12 @@
                                                 <Label FontFamily="PoppinsRegular" FontSize="11" Text="{Binding ReceitasTexto}" TextColor="#10B981" />
                                                 <Label FontFamily="PoppinsRegular" FontSize="11" Text="{Binding DespesasTexto}" TextColor="#EF4444" />
                                             </VerticalStackLayout>
+                                            <Label
+                                                FontFamily="PoppinsMedium"
+                                                FontSize="11"
+                                                IsVisible="{Binding TemConsumo}"
+                                                Text="{Binding ConsumoMedioTexto}"
+                                                TextColor="#2C63B1" />
 
                                             <Label Grid.Column="2" FontFamily="PoppinsBold" FontSize="13" Text="{Binding SaldoTexto}" TextColor="{Binding CorSaldo}" VerticalOptions="Center" />
                                         </Grid>

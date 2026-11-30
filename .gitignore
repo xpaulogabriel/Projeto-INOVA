@@ -17,7 +17,5 @@
 # ==========================================
 # 3. Variáveis de Ambiente e Chaves (Supabase)
 # ==========================================
-.env
 appsettings.json
 appsettings.Development.json
-Secrets.cs

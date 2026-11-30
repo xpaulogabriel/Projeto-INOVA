@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using InovaLog.Models;
@@ -174,12 +175,18 @@ public partial class NovoVeiculoViewModel : ObservableObject
             return;
         }
 
-        var placaLimpa = (Placa ?? string.Empty).Trim().ToUpperInvariant().Replace("-", "");
+        var placaLimpa = NormalizarPlaca(Placa);
         if (string.IsNullOrWhiteSpace(placaLimpa) ||
             string.IsNullOrWhiteSpace(Marca) ||
             string.IsNullOrWhiteSpace(Modelo))
         {
             await ExibirAlerta("Campos obrigatórios", "Preencha Placa, Marca e Modelo.");
+            return;
+        }
+
+        if (!PlacaEhValida(placaLimpa))
+        {
+            await ExibirAlerta("Placa inválida", "Informe uma placa válida no padrão Mercosul (ABC1D23) ou Antigo (ABC-1234).");
             return;
         }
 
@@ -198,19 +205,21 @@ public partial class NovoVeiculoViewModel : ObservableObject
         EstaSalvando = true;
         try
         {
+            // Verifica duplicidade no Supabase (criação e edição)
+            var existente = await _supabaseClient
+                .From<Veiculo>()
+                .Filter("placa", Operator.ILike, placaLimpa)
+                .Get();
+
+            var idAtual = _veiculoEmEdicao?.Id;
+            if (existente.Models.Any(v => v.Id != idAtual))
+            {
+                await ExibirAlerta("Placa já cadastrada", $"Já existe um veículo cadastrado com a placa {placaLimpa}.");
+                return;
+            }
+
             if (EhCriacao)
             {
-                var existente = await _supabaseClient
-                    .From<Veiculo>()
-                    .Filter("placa", Operator.ILike, placaLimpa)
-                    .Get();
-
-                if (existente.Models.Any())
-                {
-                    await ExibirAlerta("Placa já cadastrada", $"Já existe um veículo com a placa {placaLimpa}.");
-                    return;
-                }
-
                 var novo = new Veiculo
                 {
                     Id = Guid.NewGuid().ToString(),
@@ -262,6 +271,13 @@ public partial class NovoVeiculoViewModel : ObservableObject
 
     [RelayCommand]
     private async Task CancelarAsync() => await Shell.Current.GoToAsync("..");
+
+    private static string NormalizarPlaca(string? placa) =>
+        (placa ?? string.Empty).Trim().Replace("-", "").Replace(" ", "").ToUpperInvariant();
+
+    private static bool PlacaEhValida(string placaLimpa) =>
+        Regex.IsMatch(placaLimpa, @"^[A-Z]{3}[0-9]{4}$") ||         // Padrão Antigo (ABC1234)
+        Regex.IsMatch(placaLimpa, @"^[A-Z]{3}[0-9][A-Z][0-9]{2}$"); // Padrão Mercosul (ABC1D23)
 
     private static bool TryParseDecimal(string? texto, out decimal valor)
     {
