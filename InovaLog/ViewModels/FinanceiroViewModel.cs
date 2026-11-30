@@ -912,16 +912,11 @@ public partial class FinanceiroViewModel : ObservableObject
 
         try
         {
-            foreach (var p in item.Parcelas.Where(x => x.EhPendente))
+            await _supabaseClient.Rpc("inativar_divida_com_parcelas", new Dictionary<string, object?>
             {
-                p.ModelOriginal.Ativo = false;
-                await _supabaseClient.From<Movimentacao>().Update(p.ModelOriginal);
-                await _db.SaveAsync(p.ModelOriginal);
-            }
+                ["p_divida_id"] = item.Id
+            });
 
-            item.ModelOriginal.Ativo = false;
-            await _supabaseClient.From<Divida>().Update(item.ModelOriginal);
-            await _db.SaveAsync(item.ModelOriginal);
             await CarregarDadosAsync();
         }
         catch (Exception ex)
