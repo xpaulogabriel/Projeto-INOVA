@@ -203,7 +203,7 @@ Com o celular conectado e a depuração USB ativa, selecione o aparelho na lista
 ## 🔑 Usuário de teste
 
 - 📧 **E-mail:** testepedropalmuti@gmail.com
-- 🔒 **Senha:** pG05082004
+- 🔒 **Senha:** pG05082004.
 
 ---
 
