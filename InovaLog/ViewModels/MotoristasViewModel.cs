@@ -144,25 +144,53 @@ public partial class MotoristasViewModel : ObservableObject
                 .ToList();
             var categorias = (await _db.GetAllAsync<Categoria>()).ToDictionary(c => c.Id, c => c);
 
-            // Se o usuário logado for um Motorista (não admin), filtra apenas as viagens dele
-            string? motoristaLogadoId = null;
-            var emailLogado = _supabaseClient.Auth.CurrentUser?.Email;
-            if (!string.IsNullOrWhiteSpace(emailLogado))
+            var authId = _supabaseClient.Auth.CurrentUser?.Id;
+            var authEmail = _supabaseClient.Auth.CurrentUser?.Email;
+
+            Usuario? usuarioLogado = null;
+            if (!string.IsNullOrWhiteSpace(authId))
+                usuarioLogado = usuarios.Values.FirstOrDefault(u =>
+                    string.Equals(u.Id, authId, StringComparison.OrdinalIgnoreCase));
+
+            if (usuarioLogado == null && !string.IsNullOrWhiteSpace(authEmail))
+                usuarioLogado = usuarios.Values.FirstOrDefault(u =>
+                    string.Equals(u.Email, authEmail, StringComparison.OrdinalIgnoreCase));
+
+            if (usuarioLogado == null && !string.IsNullOrWhiteSpace(SessaoPerfil.NomeUsuario))
+                usuarioLogado = usuarios.Values.FirstOrDefault(u =>
+                    string.Equals(u.Nome, SessaoPerfil.NomeUsuario, StringComparison.OrdinalIgnoreCase));
+
+            bool ehMotorista =
+                (!SessaoPerfil.TemAcesso(ModuloApp.Frota) && !SessaoPerfil.TemAcesso(ModuloApp.Financeiro))
+                || usuarioLogado?.PerfilId == 4;
+
+            List<Viagem> viagensFiltradasPerfil;
+            if (ehMotorista)
             {
-                var usuarioLogado = usuarios.Values.FirstOrDefault(u =>
-                    string.Equals(u.Email, emailLogado, StringComparison.OrdinalIgnoreCase));
+                var idsMotorista = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!string.IsNullOrWhiteSpace(authId))
+                    idsMotorista.Add(authId);
 
                 if (usuarioLogado != null)
                 {
-                    var mot = motoristas.Values.FirstOrDefault(m => m.UsuarioId == usuarioLogado.Id);
-                    if (mot != null && usuarioLogado.PerfilId != 1)
-                        motoristaLogadoId = usuarioLogado.Id;
+                    idsMotorista.Add(usuarioLogado.Id);
+                    foreach (var m in motoristas.Values.Where(m =>
+                        string.Equals(m.UsuarioId, usuarioLogado.Id, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        idsMotorista.Add(m.Id);
+                    }
                 }
-            }
 
-            var viagensFiltradasPerfil = string.IsNullOrWhiteSpace(motoristaLogadoId)
-                ? viagens
-                : viagens.Where(v => v.MotoristaId == motoristaLogadoId).ToList();
+                // Fail-closed: se não identificar o motorista, não exibe viagens de terceiros
+                viagensFiltradasPerfil = idsMotorista.Count > 0
+                    ? viagens.Where(v => !string.IsNullOrWhiteSpace(v.MotoristaId) &&
+                                         idsMotorista.Contains(v.MotoristaId)).ToList()
+                    : new List<Viagem>();
+            }
+            else
+            {
+                viagensFiltradasPerfil = viagens;
+            }
 
             bool podeVerFinanceiro = SessaoPerfil.TemAcesso(ModuloApp.Financeiro);
 

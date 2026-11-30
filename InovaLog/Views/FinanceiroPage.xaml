@@ -227,9 +227,17 @@
                             <Button Grid.Column="1" Padding="14,0" BackgroundColor="#1D61D2" Clicked="OnNovaDividaClicked" CornerRadius="12" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="40" Text="+ NOVA DÍVIDA" TextColor="White" VerticalOptions="Center" />
                         </Grid>
 
+                        <!--  FILTRO ATIVOS / INATIVOS  -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Grid.Column="0" FontFamily="PoppinsMedium" FontSize="12" Text="Exibir contratos:" TextColor="#64748B" VerticalOptions="Center" />
+                            <Border Grid.Column="1" Padding="10,0" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 10" StrokeThickness="1">
+                                <Picker FontFamily="PoppinsMedium" FontSize="12" HeightRequest="36" ItemsSource="{Binding OpcoesFiltroFinanciamento}" SelectedItem="{Binding FiltroFinanciamentoSelecionado}" TextColor="#0F172A" />
+                            </Border>
+                        </Grid>
+
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Financiamentos}" Spacing="14">
                             <BindableLayout.EmptyView>
-                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhum financiamento cadastrado." TextColor="#64748B" />
+                                <Label Margin="0,20" FontFamily="PoppinsRegular" FontSize="13" HorizontalTextAlignment="Center" Text="Nenhum financiamento encontrado neste filtro." TextColor="#64748B" />
                             </BindableLayout.EmptyView>
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:FinanciamentoItem">
@@ -237,9 +245,15 @@
                                         <VerticalStackLayout Spacing="10">
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                 <Label Grid.Column="0" FontFamily="PoppinsBold" FontSize="15" Text="{Binding Descricao}" TextColor="#0F172A" VerticalOptions="Center" />
-                                                <Button Grid.Column="1" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnQuitarAntecipadoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" IsVisible="{Binding TemPendentes}" Text="Quitar" TextColor="#15803D" />
-                                                <Button Grid.Column="2" Padding="10,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" Text="Inativar" TextColor="#DC2626" />
+                                                <Button Grid.Column="1" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnQuitarAntecipadoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" MinimumHeightRequest="0" IsVisible="{Binding PodeQuitar}" Text="Quitar" TextColor="#15803D" />
+                                                <Button Grid.Column="2" Padding="10,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="28" MinimumHeightRequest="0" IsVisible="{Binding EhAtivo}" Text="Inativar" TextColor="#DC2626" />
                                             </Grid>
+
+                                            <!--  AÇÕES PARA CONTRATO INATIVO  -->
+                                            <HorizontalStackLayout IsVisible="{Binding EhInativo}" Spacing="8">
+                                                <Button Padding="12,0" BackgroundColor="#DCFCE7" Clicked="OnReativarFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" MinimumHeightRequest="0" Text="Reativar" TextColor="#15803D" />
+                                                <Button Padding="12,0" BackgroundColor="#FEE2E2" Clicked="OnExcluirDefinitivoFinanciamentoClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="11" HeightRequest="30" MinimumHeightRequest="0" Text="Excluir Definitivo" TextColor="#DC2626" />
+                                            </HorizontalStackLayout>
 
                                             <Label FontFamily="PoppinsMedium" FontSize="12" Text="{Binding ResumoValores}" TextColor="#334155" />
                                             <Label FontFamily="PoppinsRegular" FontSize="12" Text="{Binding ResumoQuitacao}" TextColor="#64748B" />
@@ -261,7 +275,7 @@
 
                                                                 <Label Grid.Column="1" FontFamily="PoppinsBold" FontSize="10" Text="{Binding StatusTexto}" TextColor="{Binding CorTextoStatus}" VerticalOptions="Center" />
 
-                                                                <Button Grid.Column="2" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnPagarParcelaClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="10" HeightRequest="28" IsVisible="{Binding EhPendente}" Text="✓ Pagar" TextColor="#15803D" />
+                                                                <Button Grid.Column="2" Padding="10,0" BackgroundColor="#DCFCE7" Clicked="OnPagarParcelaClicked" CornerRadius="6" FontFamily="PoppinsSemiBold" FontSize="10" HeightRequest="28" MinimumHeightRequest="0" IsVisible="{Binding EhPendente}" Text="✓ Pagar" TextColor="#15803D" />
                                                             </Grid>
                                                         </Border>
                                                     </DataTemplate>

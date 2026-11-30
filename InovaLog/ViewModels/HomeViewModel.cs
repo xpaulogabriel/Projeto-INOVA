@@ -225,6 +225,17 @@ public partial class HomeViewModel : ObservableObject
         try
         {
             var viagens = await _db.GetAllAsync<Viagem>();
+            if (!AcessoFrota && !AcessoFinanceiro)
+            {
+                var usuarios = await _db.GetAllAsync<Usuario>();
+                var motoristas = await _db.GetAllAsync<Motorista>();
+                var idsMotorista = ObterIdsMotoristaLogado(usuarios, motoristas);
+
+                viagens = idsMotorista.Count > 0
+                    ? viagens.Where(v => !string.IsNullOrWhiteSpace(v.MotoristaId) &&
+                                         idsMotorista.Contains(v.MotoristaId)).ToList()
+                    : new List<Viagem>();
+            }
             var veiculos = (await _db.GetAllAsync<Veiculo>()).Where(v => v.Ativo ?? true).ToList();
             var rotas = await _db.GetAllAsync<Rota>();
             var planos = (await _db.GetAllAsync<PlanoManutencao>()).Where(p => p.Ativo ?? true).ToList();
@@ -964,4 +975,33 @@ public partial class HomeViewModel : ObservableObject
 
     private static string Csv(string texto) => $"\"{texto.Replace("\"", "\"\"")}\"";
     private static string Brl(decimal valor) => valor.ToString("C2", Pt);
+
+    private HashSet<string> ObterIdsMotoristaLogado(List<Usuario> usuarios, List<Motorista> motoristas)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var authId = _supabaseClient.Auth.CurrentUser?.Id;
+        var authEmail = _supabaseClient.Auth.CurrentUser?.Email;
+
+        if (!string.IsNullOrWhiteSpace(authId))
+            ids.Add(authId);
+
+        var usuario = (!string.IsNullOrWhiteSpace(authId)
+                ? usuarios.FirstOrDefault(u => string.Equals(u.Id, authId, StringComparison.OrdinalIgnoreCase))
+                : null)
+            ?? (!string.IsNullOrWhiteSpace(authEmail)
+                ? usuarios.FirstOrDefault(u => string.Equals(u.Email, authEmail, StringComparison.OrdinalIgnoreCase))
+                : null)
+            ?? (!string.IsNullOrWhiteSpace(SessaoPerfil.NomeUsuario)
+                ? usuarios.FirstOrDefault(u => string.Equals(u.Nome, SessaoPerfil.NomeUsuario, StringComparison.OrdinalIgnoreCase))
+                : null);
+
+        if (usuario != null)
+        {
+            ids.Add(usuario.Id);
+            foreach (var m in motoristas.Where(m => string.Equals(m.UsuarioId, usuario.Id, StringComparison.OrdinalIgnoreCase)))
+                ids.Add(m.Id);
+        }
+
+        return ids;
+    }
 }

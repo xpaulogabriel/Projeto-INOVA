@@ -17,6 +17,8 @@ public partial class FinanceiroPage : ContentPage
     {
         base.OnAppearing();
         await _viewModel.CarregarDadosAsync();
+        await Task.Delay(80);
+        _viewModel.ReaplicarGrafico();
     }
 
     private void OnExtratoTapped(object? sender, TappedEventArgs e) => MostrarAba(0);
@@ -103,5 +105,17 @@ public partial class FinanceiroPage : ContentPage
     {
         if ((sender as BindableObject)?.BindingContext is FinanciamentoItem item)
             _viewModel.QuitarAntecipadoCommand.Execute(item);
+    }
+
+    private void OnReativarFinanciamentoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is FinanciamentoItem item)
+            _viewModel.ReativarFinanciamentoCommand.Execute(item);
+    }
+
+    private void OnExcluirDefinitivoFinanciamentoClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is FinanciamentoItem item)
+            _viewModel.ExcluirDefinitivoFinanciamentoCommand.Execute(item);
     }
 }

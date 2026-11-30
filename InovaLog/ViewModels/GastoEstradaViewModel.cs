@@ -174,6 +174,17 @@ public partial class GastoEstradaViewModel : ObservableObject
     private async Task PopularListasDoCacheAsync()
     {
         var viagens = await _db.GetAllAsync<Viagem>();
+        if (!SessaoPerfil.TemAcesso(ModuloApp.Frota) && !SessaoPerfil.TemAcesso(ModuloApp.Financeiro))
+        {
+            var usuarios = await _db.GetAllAsync<Usuario>();
+            var motoristas = await _db.GetAllAsync<Motorista>();
+            var idsMotorista = ObterIdsMotoristaLogado(usuarios, motoristas);
+
+            viagens = idsMotorista.Count > 0
+                ? viagens.Where(v => !string.IsNullOrWhiteSpace(v.MotoristaId) &&
+                                     idsMotorista.Contains(v.MotoristaId)).ToList()
+                : new List<Viagem>();
+        }
         var rotas = (await _db.GetAllAsync<Rota>()).ToDictionary(r => r.Id, r => r);
         var veiculos = (await _db.GetAllAsync<Veiculo>()).ToDictionary(v => v.Id, v => v);
         var categorias = await _db.GetAllAsync<Categoria>();
@@ -535,5 +546,34 @@ public partial class GastoEstradaViewModel : ObservableObject
         var pagina = Application.Current?.Windows[0].Page;
         if (pagina != null)
             await pagina.DisplayAlertAsync(titulo, mensagem, "OK");
+    }
+
+    private HashSet<string> ObterIdsMotoristaLogado(List<Usuario> usuarios, List<Motorista> motoristas)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var authId = _supabaseClient.Auth.CurrentUser?.Id;
+        var authEmail = _supabaseClient.Auth.CurrentUser?.Email;
+
+        if (!string.IsNullOrWhiteSpace(authId))
+            ids.Add(authId);
+
+        var usuario = (!string.IsNullOrWhiteSpace(authId)
+                ? usuarios.FirstOrDefault(u => string.Equals(u.Id, authId, StringComparison.OrdinalIgnoreCase))
+                : null)
+            ?? (!string.IsNullOrWhiteSpace(authEmail)
+                ? usuarios.FirstOrDefault(u => string.Equals(u.Email, authEmail, StringComparison.OrdinalIgnoreCase))
+                : null)
+            ?? (!string.IsNullOrWhiteSpace(SessaoPerfil.NomeUsuario)
+                ? usuarios.FirstOrDefault(u => string.Equals(u.Nome, SessaoPerfil.NomeUsuario, StringComparison.OrdinalIgnoreCase))
+                : null);
+
+        if (usuario != null)
+        {
+            ids.Add(usuario.Id);
+            foreach (var m in motoristas.Where(m => string.Equals(m.UsuarioId, usuario.Id, StringComparison.OrdinalIgnoreCase)))
+                ids.Add(m.Id);
+        }
+
+        return ids;
     }
 }
