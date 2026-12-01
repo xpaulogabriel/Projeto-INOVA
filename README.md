@@ -2,7 +2,7 @@
 
 Aplicativo Android de gestão logística e de frotas para empresas de transporte. Permite controlar caminhões, motoristas, rotas, viagens e o financeiro da empresa. Os dados são salvos primeiro no aparelho e sincronizados com a nuvem quando há internet, então o app continua funcionando em trechos sem sinal.
 
-👥 **Grupo INOVA:** Maria Eduarda, Paulo Vinicius, Paulo Gabriel, Thiago Brito, Bruno Cogo, Thiago Mesquita e Régis Anael.
+👥 **Grupo INOVA:** Maria Eduarda, Paulo Vinicius, Paulo Gabriel, Thiago Brito, Bruno Cogo, Thiago Marcelino e Régis Anael.
 
 ---
 
